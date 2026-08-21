@@ -15,6 +15,9 @@ __pycache__/
 # ===== Local tool settings (machine-specific, not project source) =====
 .claude/
 
+# ===== Internal handover/working docs (not for public surface) =====
+docs/
+
 # ===== Bulk slide/tile data =====
 Dataset/TCGA_THCA_Slides/
 Dataset/TCGA_Tiles/cvPTC/
