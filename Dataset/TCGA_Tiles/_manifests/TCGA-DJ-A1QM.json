@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-DJ-A1QM",
+  "label": "fvPTC",
+  "W": 123855,
+  "H": 88305,
+  "elapsed_s": 3155.479853630066,
+  "grid_total": 10320,
+  "thumb_prefilter_pass": 5172,
+  "fullres_tissue_kept": 4739,
+  "blur_dropped": 2318,
+  "ink_dropped": 1,
+  "line_dropped": 117,
+  "density_low_dropped": 3,
+  "density_high_dropped": 0,
+  "final_kept": 2300
+}

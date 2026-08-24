@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-DE-A69J",
+  "label": "cvPTC",
+  "W": 141847,
+  "H": 54015,
+  "elapsed_s": 2029.1107532978058,
+  "grid_total": 7176,
+  "thumb_prefilter_pass": 2220,
+  "fullres_tissue_kept": 2045,
+  "blur_dropped": 12,
+  "ink_dropped": 0,
+  "line_dropped": 194,
+  "density_low_dropped": 15,
+  "density_high_dropped": 299,
+  "final_kept": 1525
+}

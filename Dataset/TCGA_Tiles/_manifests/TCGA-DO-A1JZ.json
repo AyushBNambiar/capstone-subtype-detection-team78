@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-DO-A1JZ",
+  "label": "fvPTC",
+  "W": 101772,
+  "H": 85828,
+  "elapsed_s": 3593.4543840885162,
+  "grid_total": 8217,
+  "thumb_prefilter_pass": 4153,
+  "fullres_tissue_kept": 3691,
+  "blur_dropped": 95,
+  "ink_dropped": 0,
+  "line_dropped": 109,
+  "density_low_dropped": 39,
+  "density_high_dropped": 1,
+  "final_kept": 3447
+}

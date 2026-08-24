@@ -1,0 +1,556 @@
+[
+  {
+    "idx": 0,
+    "tier": "standard",
+    "rel_err": 0.01703538505832227,
+    "n_points": 51
+  },
+  {
+    "idx": 1,
+    "tier": "standard",
+    "rel_err": 0.01504609599226471,
+    "n_points": 51
+  },
+  {
+    "idx": 2,
+    "tier": "standard",
+    "rel_err": 0.022463299254159446,
+    "n_points": 51
+  },
+  {
+    "idx": 3,
+    "tier": "standard",
+    "rel_err": 0.028987206602565815,
+    "n_points": 51
+  },
+  {
+    "idx": 4,
+    "tier": "standard",
+    "rel_err": 0.001044551714765463,
+    "n_points": 51
+  },
+  {
+    "idx": 5,
+    "tier": "standard",
+    "rel_err": 0.0015698104054526524,
+    "n_points": 51
+  },
+  {
+    "idx": 6,
+    "tier": "standard",
+    "rel_err": 0.012114546725159008,
+    "n_points": 51
+  },
+  {
+    "idx": 7,
+    "tier": "doubled",
+    "rel_err": 0.03407410052585261,
+    "n_points": 101,
+    "tier1_rel_err": 0.07192746696292089
+  },
+  {
+    "idx": 8,
+    "tier": "standard",
+    "rel_err": 0.014389342929872683,
+    "n_points": 51
+  },
+  {
+    "idx": 9,
+    "tier": "standard",
+    "rel_err": 0.007447978654706332,
+    "n_points": 51
+  },
+  {
+    "idx": 10,
+    "tier": "standard",
+    "rel_err": 0.022904215159508724,
+    "n_points": 51
+  },
+  {
+    "idx": 11,
+    "tier": "standard",
+    "rel_err": 0.0014914276739377555,
+    "n_points": 51
+  },
+  {
+    "idx": 12,
+    "tier": "standard",
+    "rel_err": 0.0018957762162558711,
+    "n_points": 51
+  },
+  {
+    "idx": 13,
+    "tier": "standard",
+    "rel_err": 0.0019147714774420716,
+    "n_points": 51
+  },
+  {
+    "idx": 14,
+    "tier": "standard",
+    "rel_err": 0.0017844320559521588,
+    "n_points": 51
+  },
+  {
+    "idx": 15,
+    "tier": "standard",
+    "rel_err": 0.006591446302605113,
+    "n_points": 51
+  },
+  {
+    "idx": 16,
+    "tier": "standard",
+    "rel_err": 0.018280892148246984,
+    "n_points": 51
+  },
+  {
+    "idx": 17,
+    "tier": "standard",
+    "rel_err": 0.017776502913982212,
+    "n_points": 51
+  },
+  {
+    "idx": 18,
+    "tier": "standard",
+    "rel_err": 0.0007930388260588293,
+    "n_points": 51
+  },
+  {
+    "idx": 19,
+    "tier": "standard",
+    "rel_err": 0.0029891910932627786,
+    "n_points": 51
+  },
+  {
+    "idx": 20,
+    "tier": "standard",
+    "rel_err": 0.019303710285010635,
+    "n_points": 51
+  },
+  {
+    "idx": 21,
+    "tier": "standard",
+    "rel_err": 0.0063226186792699965,
+    "n_points": 51
+  },
+  {
+    "idx": 22,
+    "tier": "standard",
+    "rel_err": 0.005505841840283185,
+    "n_points": 51
+  },
+  {
+    "idx": 23,
+    "tier": "standard",
+    "rel_err": 0.010560484923090243,
+    "n_points": 51
+  },
+  {
+    "idx": 24,
+    "tier": "standard",
+    "rel_err": 0.003814605099956972,
+    "n_points": 51
+  },
+  {
+    "idx": 25,
+    "tier": "standard",
+    "rel_err": 0.002362772227841704,
+    "n_points": 51
+  },
+  {
+    "idx": 26,
+    "tier": "standard",
+    "rel_err": 0.0038332432076124377,
+    "n_points": 51
+  },
+  {
+    "idx": 27,
+    "tier": "standard",
+    "rel_err": 0.008820199654996783,
+    "n_points": 51
+  },
+  {
+    "idx": 28,
+    "tier": "standard",
+    "rel_err": 0.008753826117452339,
+    "n_points": 51
+  },
+  {
+    "idx": 29,
+    "tier": "standard",
+    "rel_err": 0.022434912644098116,
+    "n_points": 51
+  },
+  {
+    "idx": 30,
+    "tier": "standard",
+    "rel_err": 0.0021512552211767656,
+    "n_points": 51
+  },
+  {
+    "idx": 31,
+    "tier": "standard",
+    "rel_err": 0.015107732131310978,
+    "n_points": 51
+  },
+  {
+    "idx": 32,
+    "tier": "standard",
+    "rel_err": 0.01846753791702415,
+    "n_points": 51
+  },
+  {
+    "idx": 33,
+    "tier": "standard",
+    "rel_err": 0.00958000500259975,
+    "n_points": 51
+  },
+  {
+    "idx": 34,
+    "tier": "standard",
+    "rel_err": 0.002228432596372545,
+    "n_points": 51
+  },
+  {
+    "idx": 35,
+    "tier": "standard",
+    "rel_err": 0.010973413741426862,
+    "n_points": 51
+  },
+  {
+    "idx": 36,
+    "tier": "standard",
+    "rel_err": 0.006450818516984077,
+    "n_points": 51
+  },
+  {
+    "idx": 37,
+    "tier": "standard",
+    "rel_err": 0.005638675092050013,
+    "n_points": 51
+  },
+  {
+    "idx": 38,
+    "tier": "standard",
+    "rel_err": 0.017156029979859475,
+    "n_points": 51
+  },
+  {
+    "idx": 39,
+    "tier": "standard",
+    "rel_err": 0.006073645011633323,
+    "n_points": 51
+  },
+  {
+    "idx": 40,
+    "tier": "standard",
+    "rel_err": 0.001399407491239821,
+    "n_points": 51
+  },
+  {
+    "idx": 41,
+    "tier": "standard",
+    "rel_err": 0.002955390206738189,
+    "n_points": 51
+  },
+  {
+    "idx": 42,
+    "tier": "standard",
+    "rel_err": 0.009601129930691394,
+    "n_points": 51
+  },
+  {
+    "idx": 43,
+    "tier": "standard",
+    "rel_err": 0.011283693797959462,
+    "n_points": 51
+  },
+  {
+    "idx": 44,
+    "tier": "standard",
+    "rel_err": 0.00285548137126562,
+    "n_points": 51
+  },
+  {
+    "idx": 45,
+    "tier": "standard",
+    "rel_err": 0.028797514888983855,
+    "n_points": 51
+  },
+  {
+    "idx": 46,
+    "tier": "standard",
+    "rel_err": 0.0017888339323057763,
+    "n_points": 51
+  },
+  {
+    "idx": 47,
+    "tier": "standard",
+    "rel_err": 0.0026321680481372926,
+    "n_points": 51
+  },
+  {
+    "idx": 48,
+    "tier": "standard",
+    "rel_err": 0.023315787942776587,
+    "n_points": 51
+  },
+  {
+    "idx": 49,
+    "tier": "standard",
+    "rel_err": 0.0037860543775459425,
+    "n_points": 51
+  },
+  {
+    "idx": 50,
+    "tier": "standard",
+    "rel_err": 0.0038580936353266567,
+    "n_points": 51
+  },
+  {
+    "idx": 51,
+    "tier": "standard",
+    "rel_err": 0.022481707646266443,
+    "n_points": 51
+  },
+  {
+    "idx": 52,
+    "tier": "standard",
+    "rel_err": 0.004057234037017061,
+    "n_points": 51
+  },
+  {
+    "idx": 53,
+    "tier": "standard",
+    "rel_err": 0.004582335102866191,
+    "n_points": 51
+  },
+  {
+    "idx": 54,
+    "tier": "standard",
+    "rel_err": 0.0020737735307795714,
+    "n_points": 51
+  },
+  {
+    "idx": 55,
+    "tier": "standard",
+    "rel_err": 0.01135965311168858,
+    "n_points": 51
+  },
+  {
+    "idx": 56,
+    "tier": "standard",
+    "rel_err": 0.013446390693422707,
+    "n_points": 51
+  },
+  {
+    "idx": 57,
+    "tier": "standard",
+    "rel_err": 0.010950043564483494,
+    "n_points": 51
+  },
+  {
+    "idx": 58,
+    "tier": "standard",
+    "rel_err": 0.003503483736568607,
+    "n_points": 51
+  },
+  {
+    "idx": 59,
+    "tier": "standard",
+    "rel_err": 0.00738104408113427,
+    "n_points": 51
+  },
+  {
+    "idx": 60,
+    "tier": "standard",
+    "rel_err": 0.011344799446033896,
+    "n_points": 51
+  },
+  {
+    "idx": 61,
+    "tier": "standard",
+    "rel_err": 0.015134645981524709,
+    "n_points": 51
+  },
+  {
+    "idx": 62,
+    "tier": "doubled",
+    "rel_err": 0.02972649680165491,
+    "n_points": 101,
+    "tier1_rel_err": 0.05383164980868563
+  },
+  {
+    "idx": 63,
+    "tier": "standard",
+    "rel_err": 0.002582902272744496,
+    "n_points": 51
+  },
+  {
+    "idx": 64,
+    "tier": "standard",
+    "rel_err": 0.010392054038323842,
+    "n_points": 51
+  },
+  {
+    "idx": 65,
+    "tier": "standard",
+    "rel_err": 0.013381456617005542,
+    "n_points": 51
+  },
+  {
+    "idx": 66,
+    "tier": "standard",
+    "rel_err": 0.004426475481770685,
+    "n_points": 51
+  },
+  {
+    "idx": 67,
+    "tier": "standard",
+    "rel_err": 0.000682300257480286,
+    "n_points": 51
+  },
+  {
+    "idx": 68,
+    "tier": "standard",
+    "rel_err": 0.01033289192193394,
+    "n_points": 51
+  },
+  {
+    "idx": 69,
+    "tier": "standard",
+    "rel_err": 0.0030574484120935953,
+    "n_points": 51
+  },
+  {
+    "idx": 70,
+    "tier": "standard",
+    "rel_err": 0.003561611617880855,
+    "n_points": 51
+  },
+  {
+    "idx": 71,
+    "tier": "standard",
+    "rel_err": 0.018767866438335883,
+    "n_points": 51
+  },
+  {
+    "idx": 72,
+    "tier": "standard",
+    "rel_err": 0.0003426998945555959,
+    "n_points": 51
+  },
+  {
+    "idx": 73,
+    "tier": "standard",
+    "rel_err": 0.000577794544861743,
+    "n_points": 51
+  },
+  {
+    "idx": 74,
+    "tier": "standard",
+    "rel_err": 0.013931863982681309,
+    "n_points": 51
+  },
+  {
+    "idx": 75,
+    "tier": "standard",
+    "rel_err": 0.005819180084386779,
+    "n_points": 51
+  },
+  {
+    "idx": 76,
+    "tier": "standard",
+    "rel_err": 0.003237546641696329,
+    "n_points": 51
+  },
+  {
+    "idx": 77,
+    "tier": "standard",
+    "rel_err": 0.001602120179100551,
+    "n_points": 51
+  },
+  {
+    "idx": 78,
+    "tier": "standard",
+    "rel_err": 0.0029902186796954442,
+    "n_points": 51
+  },
+  {
+    "idx": 79,
+    "tier": "standard",
+    "rel_err": 0.02270870148298677,
+    "n_points": 51
+  },
+  {
+    "idx": 80,
+    "tier": "standard",
+    "rel_err": 0.0004434891006491523,
+    "n_points": 51
+  },
+  {
+    "idx": 81,
+    "tier": "standard",
+    "rel_err": 0.009981623385279852,
+    "n_points": 51
+  },
+  {
+    "idx": 82,
+    "tier": "standard",
+    "rel_err": 0.006757276626068526,
+    "n_points": 51
+  },
+  {
+    "idx": 83,
+    "tier": "standard",
+    "rel_err": 0.0016080551236489912,
+    "n_points": 51
+  },
+  {
+    "idx": 84,
+    "tier": "standard",
+    "rel_err": 0.014273503928462647,
+    "n_points": 51
+  },
+  {
+    "idx": 85,
+    "tier": "standard",
+    "rel_err": 0.007008181290693294,
+    "n_points": 51
+  },
+  {
+    "idx": 86,
+    "tier": "standard",
+    "rel_err": 0.003226954173442716,
+    "n_points": 51
+  },
+  {
+    "idx": 87,
+    "tier": "standard",
+    "rel_err": 0.009169049381715312,
+    "n_points": 51
+  },
+  {
+    "idx": 88,
+    "tier": "standard",
+    "rel_err": 0.002148037545977001,
+    "n_points": 51
+  },
+  {
+    "idx": 89,
+    "tier": "standard",
+    "rel_err": 0.013969607645355382,
+    "n_points": 51
+  },
+  {
+    "idx": 90,
+    "tier": "standard",
+    "rel_err": 0.0029433962097552076,
+    "n_points": 51
+  },
+  {
+    "idx": 91,
+    "tier": "standard",
+    "rel_err": 0.03238381633319231,
+    "n_points": 51
+  }
+]

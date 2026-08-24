@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-EM-A1YE",
+  "label": "fvPTC",
+  "W": 126616,
+  "H": 87060,
+  "elapsed_s": 5086.493139505386,
+  "grid_total": 10455,
+  "thumb_prefilter_pass": 5717,
+  "fullres_tissue_kept": 5306,
+  "blur_dropped": 292,
+  "ink_dropped": 0,
+  "line_dropped": 61,
+  "density_low_dropped": 172,
+  "density_high_dropped": 0,
+  "final_kept": 4781
+}

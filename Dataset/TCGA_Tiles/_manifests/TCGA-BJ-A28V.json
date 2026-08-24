@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-BJ-A28V",
+  "label": "cvPTC",
+  "W": 100546,
+  "H": 81177,
+  "elapsed_s": 4927.834532737732,
+  "grid_total": 7742,
+  "thumb_prefilter_pass": 5114,
+  "fullres_tissue_kept": 4641,
+  "blur_dropped": 1,
+  "ink_dropped": 119,
+  "line_dropped": 11,
+  "density_low_dropped": 42,
+  "density_high_dropped": 0,
+  "final_kept": 4468
+}

@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-EM-A3AJ",
+  "label": "fvPTC",
+  "W": 36529,
+  "H": 56121,
+  "elapsed_s": 1529.105809211731,
+  "grid_total": 1890,
+  "thumb_prefilter_pass": 1291,
+  "fullres_tissue_kept": 1181,
+  "blur_dropped": 15,
+  "ink_dropped": 9,
+  "line_dropped": 0,
+  "density_low_dropped": 26,
+  "density_high_dropped": 0,
+  "final_kept": 1131
+}

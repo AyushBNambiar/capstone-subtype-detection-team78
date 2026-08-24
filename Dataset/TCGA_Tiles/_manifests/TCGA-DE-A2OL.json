@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-DE-A2OL",
+  "label": "fvPTC",
+  "W": 145655,
+  "H": 55280,
+  "elapsed_s": 2483.0196640491486,
+  "grid_total": 7526,
+  "thumb_prefilter_pass": 2317,
+  "fullres_tissue_kept": 2073,
+  "blur_dropped": 21,
+  "ink_dropped": 0,
+  "line_dropped": 16,
+  "density_low_dropped": 29,
+  "density_high_dropped": 0,
+  "final_kept": 2007
+}

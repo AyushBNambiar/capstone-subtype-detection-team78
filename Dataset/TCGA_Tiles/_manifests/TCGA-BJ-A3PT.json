@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-BJ-A3PT",
+  "label": "cvPTC",
+  "W": 122807,
+  "H": 92572,
+  "elapsed_s": 3663.541610479355,
+  "grid_total": 10710,
+  "thumb_prefilter_pass": 4719,
+  "fullres_tissue_kept": 3583,
+  "blur_dropped": 123,
+  "ink_dropped": 58,
+  "line_dropped": 490,
+  "density_low_dropped": 42,
+  "density_high_dropped": 0,
+  "final_kept": 2870
+}

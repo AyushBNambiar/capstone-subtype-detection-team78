@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-BJ-A45K",
+  "label": "fvPTC",
+  "W": 121856,
+  "H": 81703,
+  "elapsed_s": 4015.9773421287537,
+  "grid_total": 9401,
+  "thumb_prefilter_pass": 4941,
+  "fullres_tissue_kept": 4519,
+  "blur_dropped": 36,
+  "ink_dropped": 54,
+  "line_dropped": 627,
+  "density_low_dropped": 1,
+  "density_high_dropped": 45,
+  "final_kept": 3756
+}

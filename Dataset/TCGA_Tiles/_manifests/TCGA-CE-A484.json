@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-CE-A484",
+  "label": "cvPTC",
+  "W": 81871,
+  "H": 56439,
+  "elapsed_s": 2519.2189033031464,
+  "grid_total": 4345,
+  "thumb_prefilter_pass": 2648,
+  "fullres_tissue_kept": 2489,
+  "blur_dropped": 0,
+  "ink_dropped": 0,
+  "line_dropped": 0,
+  "density_low_dropped": 62,
+  "density_high_dropped": 0,
+  "final_kept": 2427
+}

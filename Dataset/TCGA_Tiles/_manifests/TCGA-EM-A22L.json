@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-EM-A22L",
+  "label": "fvPTC",
+  "W": 42297,
+  "H": 51583,
+  "elapsed_s": 653.2612519264221,
+  "grid_total": 2050,
+  "thumb_prefilter_pass": 844,
+  "fullres_tissue_kept": 724,
+  "blur_dropped": 284,
+  "ink_dropped": 37,
+  "line_dropped": 1,
+  "density_low_dropped": 12,
+  "density_high_dropped": 0,
+  "final_kept": 390
+}

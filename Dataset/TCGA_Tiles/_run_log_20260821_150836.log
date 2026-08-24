@@ -38,3 +38,32 @@ Manifest dir: /media/pesu-rf/CapstoneSSD1/Capstone_Team78/Dataset/TCGA_Tiles/_ma
 [15:08:36] SKIP  TCGA-DE-A7U5 (already done)
 [15:08:36] SKIP  TCGA-DE-A0Y2 (already done)
 [15:08:36] SKIP  TCGA-DE-A0Y3 (already done)
+[15:42:26] DONE  TCGA-DE-A69J (cvPTC): final_kept=1525, elapsed=2029s -- 37/134 manifests total
+[15:46:16] DONE  TCGA-DE-A4M8 (cvPTC): final_kept=1897, elapsed=2260s -- 38/134 manifests total
+[15:50:36] DONE  TCGA-CE-A484 (cvPTC): final_kept=2427, elapsed=2519s -- 39/134 manifests total
+[15:50:53] DONE  TCGA-DJ-A1QE (cvPTC): final_kept=2104, elapsed=2537s -- 40/134 manifests total
+[15:59:13] DONE  TCGA-DJ-A1QI (cvPTC): final_kept=2605, elapsed=3037s -- 41/134 manifests total
+[16:02:40] DONE  TCGA-BJ-A3F0 (cvPTC): final_kept=3132, elapsed=3243s -- 42/134 manifests total
+[16:08:03] DONE  TCGA-BJ-A0Z0 (cvPTC): final_kept=2864, elapsed=3566s -- 43/134 manifests total
+[16:09:40] DONE  TCGA-BJ-A3PT (cvPTC): final_kept=2870, elapsed=3664s -- 44/134 manifests total
+[16:12:08] DONE  TCGA-BJ-A0ZB (cvPTC): final_kept=3423, elapsed=3811s -- 45/134 manifests total
+[16:15:04] DONE  TCGA-BJ-A28S (cvPTC): final_kept=3774, elapsed=3987s -- 46/134 manifests total
+[16:17:03] DONE  TCGA-DJ-A13V (cvPTC): final_kept=3275, elapsed=4106s -- 47/134 manifests total
+[16:20:13] DONE  TCGA-BJ-A2P4 (cvPTC): final_kept=4019, elapsed=4296s -- 48/134 manifests total
+[16:27:30] DONE  TCGA-DJ-A2PO (cvPTC): final_kept=1231, elapsed=2473s -- 49/134 manifests total
+[16:30:26] DONE  TCGA-DJ-A13T (cvPTC): final_kept=4402, elapsed=4909s -- 50/134 manifests total
+[16:30:44] DONE  TCGA-BJ-A28V (cvPTC): final_kept=4468, elapsed=4928s -- 51/134 manifests total
+[16:34:18] DONE  TCGA-BJ-A190 (cvPTC): final_kept=4625, elapsed=5142s -- 52/134 manifests total
+[16:37:11] DONE  TCGA-DJ-A1QQ (cvPTC): final_kept=2213, elapsed=3285s -- 53/134 manifests total
+[16:41:29] DONE  TCGA-BJ-A0Z5 (cvPTC): final_kept=4876, elapsed=5573s -- 54/134 manifests total
+[16:46:16] DONE  TCGA-BJ-A2N9 (cvPTC): final_kept=4265, elapsed=5859s -- 55/134 manifests total
+[16:49:26] DONE  TCGA-DE-A2OL (fvPTC): final_kept=2007, elapsed=2483s -- 56/134 manifests total
+[16:55:30] DONE  TCGA-BJ-A45C (cvPTC): final_kept=5072, elapsed=6414s -- 57/134 manifests total
+[16:57:26] DONE  TCGA-BJ-A28W (cvPTC): final_kept=5834, elapsed=6530s -- 58/134 manifests total
+[17:02:07] DONE  TCGA-DJ-A13U (cvPTC): final_kept=1387, elapsed=1901s -- 59/134 manifests total
+[17:05:16] DONE  TCGA-DJ-A13O (cvPTC): final_kept=5467, elapsed=7000s -- 60/134 manifests total
+[17:12:48] DONE  TCGA-BJ-A45D (fvPTC): final_kept=3992, elapsed=4932s -- 61/134 manifests total
+[17:12:49] DONE  TCGA-DJ-A1QM (fvPTC): final_kept=2300, elapsed=3155s -- 62/134 manifests total
+[17:13:48] DONE  TCGA-DJ-A1QN (cvPTC): final_kept=3293, elapsed=4475s -- 63/134 manifests total
+[17:15:57] DONE  TCGA-DJ-A2PN (cvPTC): final_kept=1412, elapsed=2326s -- 64/134 manifests total
+[17:17:46] DONE  TCGA-DJ-A13W (fvPTC): final_kept=3365, elapsed=3938s -- 65/134 manifests total

@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-EM-A2CP",
+  "label": "fvPTC",
+  "W": 52871,
+  "H": 35993,
+  "elapsed_s": 840.9461891651154,
+  "grid_total": 1785,
+  "thumb_prefilter_pass": 679,
+  "fullres_tissue_kept": 608,
+  "blur_dropped": 0,
+  "ink_dropped": 16,
+  "line_dropped": 9,
+  "density_low_dropped": 0,
+  "density_high_dropped": 0,
+  "final_kept": 583
+}

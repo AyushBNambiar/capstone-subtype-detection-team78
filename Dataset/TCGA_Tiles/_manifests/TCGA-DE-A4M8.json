@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-DE-A4M8",
+  "label": "cvPTC",
+  "W": 158983,
+  "H": 68429,
+  "elapsed_s": 2260.0316455364227,
+  "grid_total": 10230,
+  "thumb_prefilter_pass": 2509,
+  "fullres_tissue_kept": 1978,
+  "blur_dropped": 22,
+  "ink_dropped": 0,
+  "line_dropped": 12,
+  "density_low_dropped": 47,
+  "density_high_dropped": 0,
+  "final_kept": 1897
+}

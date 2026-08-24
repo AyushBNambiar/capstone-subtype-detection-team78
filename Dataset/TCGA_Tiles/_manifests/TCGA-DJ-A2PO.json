@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-DJ-A2PO",
+  "label": "cvPTC",
+  "W": 102816,
+  "H": 86838,
+  "elapsed_s": 2473.184567451477,
+  "grid_total": 8400,
+  "thumb_prefilter_pass": 3489,
+  "fullres_tissue_kept": 2866,
+  "blur_dropped": 889,
+  "ink_dropped": 29,
+  "line_dropped": 520,
+  "density_low_dropped": 150,
+  "density_high_dropped": 47,
+  "final_kept": 1231
+}

@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-BJ-A190",
+  "label": "cvPTC",
+  "W": 101772,
+  "H": 87344,
+  "elapsed_s": 5141.588721752167,
+  "grid_total": 8415,
+  "thumb_prefilter_pass": 5986,
+  "fullres_tissue_kept": 5576,
+  "blur_dropped": 678,
+  "ink_dropped": 112,
+  "line_dropped": 77,
+  "density_low_dropped": 84,
+  "density_high_dropped": 0,
+  "final_kept": 4625
+}

@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-DJ-A13X",
+  "label": "fvPTC",
+  "W": 118047,
+  "H": 78473,
+  "elapsed_s": 3728.869313955307,
+  "grid_total": 8740,
+  "thumb_prefilter_pass": 4117,
+  "fullres_tissue_kept": 3686,
+  "blur_dropped": 170,
+  "ink_dropped": 0,
+  "line_dropped": 87,
+  "density_low_dropped": 4,
+  "density_high_dropped": 2,
+  "final_kept": 3423
+}

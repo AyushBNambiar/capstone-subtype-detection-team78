@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-EL-A3CP",
+  "label": "fvPTC",
+  "W": 117096,
+  "H": 54249,
+  "elapsed_s": 1544.171983718872,
+  "grid_total": 5928,
+  "thumb_prefilter_pass": 3002,
+  "fullres_tissue_kept": 1805,
+  "blur_dropped": 363,
+  "ink_dropped": 0,
+  "line_dropped": 0,
+  "density_low_dropped": 899,
+  "density_high_dropped": 0,
+  "final_kept": 543
+}

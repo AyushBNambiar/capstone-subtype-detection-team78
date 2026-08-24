@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-DJ-A3VG",
+  "label": "fvPTC",
+  "W": 115192,
+  "H": 82091,
+  "elapsed_s": 2973.5742557048798,
+  "grid_total": 8960,
+  "thumb_prefilter_pass": 3926,
+  "fullres_tissue_kept": 3475,
+  "blur_dropped": 355,
+  "ink_dropped": 25,
+  "line_dropped": 197,
+  "density_low_dropped": 4,
+  "density_high_dropped": 0,
+  "final_kept": 2894
+}

@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-DJ-A4UR",
+  "label": "fvPTC",
+  "W": 122808,
+  "H": 90218,
+  "elapsed_s": 1882.7037284374237,
+  "grid_total": 10472,
+  "thumb_prefilter_pass": 5676,
+  "fullres_tissue_kept": 5082,
+  "blur_dropped": 16,
+  "ink_dropped": 60,
+  "line_dropped": 27,
+  "density_low_dropped": 91,
+  "density_high_dropped": 3,
+  "final_kept": 4885
+}

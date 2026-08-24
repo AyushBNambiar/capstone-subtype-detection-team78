@@ -1,0 +1,16 @@
+{
+  "case_id": "TCGA-DJ-A13U",
+  "label": "cvPTC",
+  "W": 86631,
+  "H": 53665,
+  "elapsed_s": 1901.2215802669525,
+  "grid_total": 4368,
+  "thumb_prefilter_pass": 1895,
+  "fullres_tissue_kept": 1614,
+  "blur_dropped": 73,
+  "ink_dropped": 45,
+  "line_dropped": 89,
+  "density_low_dropped": 18,
+  "density_high_dropped": 2,
+  "final_kept": 1387
+}
