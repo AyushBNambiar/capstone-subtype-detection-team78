@@ -37,3 +37,4 @@ archive/
 # ===== Bulk diagnostic dumps nested inside code/ =====
 code/thyroid/stage2_filtering_run/
 code/thyroid/stage2_confound_check/
+Dataset/TCGA_Tiles/fvPTC/
