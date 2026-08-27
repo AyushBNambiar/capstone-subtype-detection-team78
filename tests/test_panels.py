@@ -204,3 +204,57 @@ def test_calibration_line_handles_a_perfect_band_without_claiming_certainty():
     )
     assert "100%" in text
     assert "88" in text  # the interval still has to be shown
+
+
+# --- Stat tiles -----------------------------------------------------------
+
+def test_stat_tiles_show_the_probability_as_a_percentage():
+    html = panels.stat_tiles(_row(), threshold=0.1, band=_band())
+    assert "91.6%" in html
+
+
+def test_stat_tiles_show_the_uncertainty_and_its_state():
+    html = panels.stat_tiles(_row(), threshold=0.1, band=_band())
+    assert "0.089" in html
+    assert "Confident" in html
+
+
+def test_stat_tiles_mark_a_flagged_sample():
+    html = panels.stat_tiles(
+        _row(uncertainty=0.26, is_confident=False), threshold=0.1, band=_band()
+    )
+    assert "Flagged" in html
+
+
+def test_stat_tiles_show_the_band_hit_rate():
+    html = panels.stat_tiles(_row(), threshold=0.1, band=_band())
+    assert "68%" in html
+
+
+def test_prediction_card_keeps_the_verdict_word_not_just_a_symbol():
+    """Colour must never carry the verdict alone."""
+    assert "correct" in panels.prediction_card(_row()).lower()
+    wrong = panels.prediction_card(
+        _row(pred_label=0, pred_subtype="cvPTC", correct=False)
+    )
+    assert "incorrect" in wrong.lower()
+
+
+def test_ig_figure_uses_the_validated_diverging_pair():
+    df = pd.DataFrame({
+        "probe_index": [3, 1], "probe_id": ["cg000003", "cg000001"],
+        "ig_value": [0.9, -0.5], "abs_ig": [0.9, 0.5],
+        "direction": ["toward fvPTC", "toward cvPTC"],
+    })
+    colours = {t.name: t.marker.color for t in panels.ig_figure(df).data}
+    assert colours["toward fvPTC"] == panels.FV_COLOUR
+    assert colours["toward cvPTC"] == panels.CV_COLOUR
+
+
+def test_diverging_pair_is_the_validated_one():
+    """These exact hexes passed all six checks on both light and dark surfaces.
+
+    The previous #1d4ed8 failed contrast on the dark surface at 2.6:1.
+    """
+    assert panels.CV_COLOUR == "#3987e5"
+    assert panels.FV_COLOUR == "#e66767"

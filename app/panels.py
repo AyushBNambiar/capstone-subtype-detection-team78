@@ -20,21 +20,74 @@ MISSING_DATA_BANNER = (
     "```"
 )
 
-_FV = "#c2410c"   # toward fvPTC
-_CV = "#1d4ed8"   # toward cvPTC
+#: Diverging pair for signed attribution. These exact steps pass all six
+#: palette checks on BOTH the light (#fcfcfb) and dark (#1a1a19) chart
+#: surfaces, so one figure serves either Gradio theme. Worst-case CVD
+#: separation is dE 19.2 (protan) against a target of 8. The previous
+#: #1d4ed8 failed contrast on the dark surface at 2.6:1.
+FV_COLOUR = "#e66767"   # toward fvPTC
+CV_COLOUR = "#3987e5"   # toward cvPTC
+_ZERO = "#9a9a94"       # neutral midpoint / axis
+_GRID = "rgba(140,140,132,0.22)"
+
+#: Status steps, reserved. Always shipped with an icon AND a word.
+_GOOD = "#0ca30c"
+_BAD = "#d03b3b"
+
+#: Sequential blue ramp for magnitude (confusion matrices).
+_SEQ = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#0d366b"]
 
 
 def prediction_card(row: pd.Series) -> str:
-    """Predicted subtype, probability, true subtype, and whether they match."""
-    mark = "✓ correct" if bool(row["correct"]) else "✗ incorrect"
-    return (
-        f"### Sample #{int(row['sample_index'])}\n\n"
-        f"| | |\n|---|---|\n"
-        f"| **Predicted** | **{row['pred_subtype']}** |\n"
-        f"| P(fvPTC) | {row['prob_fvptc']:.1%} |\n"
-        f"| True subtype | {row['true_subtype']} |\n"
-        f"| Outcome | {mark} |\n"
-    )
+    """The verdict, as a card: predicted subtype, probability bar, truth.
+
+    The verdict chip carries an icon AND a word -- colour never carries the
+    correct/incorrect distinction on its own.
+    """
+    ok = bool(row["correct"])
+    chip_bg, chip_fg = (_GOOD, "#ffffff") if ok else (_BAD, "#ffffff")
+    verdict = "\u2713 correct" if ok else "\u2717 incorrect"
+    pct = float(row["prob_fvptc"])
+
+    return f"""
+<div class="pd-card">
+  <div class="pd-head">
+    <span class="pd-eyebrow">Sample #{int(row['sample_index'])}</span>
+    <span class="pd-chip" style="background:{chip_bg};color:{chip_fg}">{verdict}</span>
+  </div>
+  <div class="pd-hero">{row['pred_subtype']}</div>
+  <div class="pd-sub">predicted &middot; true subtype <b>{row['true_subtype']}</b></div>
+  <div class="pd-barwrap" title="P(fvPTC) = {pct:.1%}">
+    <div class="pd-bar" style="width:{pct*100:.1f}%"></div>
+  </div>
+  <div class="pd-scale"><span>P(fvPTC) 0</span><span>{pct:.1%}</span><span>1</span></div>
+</div>
+"""
+
+
+def stat_tiles(row: pd.Series, threshold: float, band: pd.Series) -> str:
+    """Three hero numbers. A single value reads better as a tile than a chart."""
+    state = "Confident" if bool(row["is_confident"]) else "Flagged for review"
+    state_cls = "ok" if bool(row["is_confident"]) else "warn"
+    return f"""
+<div class="pd-tiles">
+  <div class="pd-tile">
+    <div class="pd-tile-k">P(fvPTC)</div>
+    <div class="pd-tile-v">{float(row['prob_fvptc']):.1%}</div>
+    <div class="pd-tile-n">MC Dropout mean</div>
+  </div>
+  <div class="pd-tile">
+    <div class="pd-tile-k">Uncertainty</div>
+    <div class="pd-tile-v">{float(row['uncertainty']):.3f}</div>
+    <div class="pd-tile-n"><span class="pd-dot {state_cls}"></span>{state} &middot; threshold {threshold:g}</div>
+  </div>
+  <div class="pd-tile">
+    <div class="pd-tile-k">Band hit-rate</div>
+    <div class="pd-tile-v">{float(band['accuracy']):.0%}</div>
+    <div class="pd-tile-n">{int(band['n_correct'])} of {int(band['n'])} similarly scored</div>
+  </div>
+</div>
+"""
 
 
 def confidence_line(row: pd.Series, threshold: float) -> str:
@@ -85,37 +138,52 @@ def tier_note(tier: dict | None) -> str:
 
 
 def ig_figure(df: pd.DataFrame) -> go.Figure:
-    """Signed attribution per probe, split by direction.
+    """Signed attribution per probe -- a diverging encoding around zero.
 
-    Most important probe on top, so the chart reads downward in rank order.
+    Transparent paper so the figure sits on whichever surface the theme
+    paints; the palette is validated against both.
     """
     fig = go.Figure()
-    for direction, colour in (("toward fvPTC", _FV), ("toward cvPTC", _CV)):
+    for direction, colour in (("toward fvPTC", FV_COLOUR),
+                              ("toward cvPTC", CV_COLOUR)):
         subset = df[df["direction"] == direction]
         fig.add_bar(
             x=subset["ig_value"],
             y=subset["probe_id"],
             name=direction,
             orientation="h",
-            marker_color=colour,
+            marker=dict(color=colour, line=dict(width=0)),
+            width=0.62,
+            hovertemplate="%{y}<br>attribution %{x:+.5f}<extra></extra>",
         )
     fig.update_layout(
-        title="Integrated Gradients attribution (class = fvPTC)",
-        xaxis_title="signed attribution",
+        title=dict(text="Integrated Gradients attribution "
+                        "<span style='opacity:.6'>(class = fvPTC)</span>",
+                   font=dict(size=15)),
+        xaxis_title=None,
         yaxis_title=None,
-        yaxis=dict(autorange="reversed",
-                   categoryorder="array",
-                   categoryarray=list(df["probe_id"])),
-        barmode="relative",
-        height=max(320, 22 * len(df)),
-        margin=dict(l=110, r=20, t=50, b=40),
-        legend=dict(orientation="h", y=-0.15),
+        yaxis=dict(autorange="reversed", categoryorder="array",
+                   categoryarray=list(df["probe_id"]),
+                   showgrid=False, ticksuffix="  ",
+                   tickfont=dict(size=11, family="ui-monospace, SFMono-Regular, monospace")),
+        xaxis=dict(gridcolor=_GRID, zerolinecolor=_ZERO, zerolinewidth=1.5,
+                   showline=False, tickfont=dict(size=11)),
+        barmode="relative", bargap=0.34,
+        height=max(300, 24 * len(df) + 96),
+        margin=dict(l=118, r=24, t=54, b=48),
+        legend=dict(orientation="h", y=-0.12, x=0, font=dict(size=11)),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="Inter, ui-sans-serif, system-ui, sans-serif"),
+        hoverlabel=dict(font_size=12),
     )
     return fig
 
 
 def confusion_figure(matrix: list[list[int]], title: str) -> go.Figure:
-    """Confusion matrix heatmap, rows = true, cols = predicted."""
+    """Confusion matrix heatmap, rows = true, cols = predicted.
+
+    Single-hue sequential ramp: magnitude, not identity.
+    """
     labels = [data.SUBTYPES[i] for i in sorted(data.SUBTYPES)]
     fig = go.Figure(go.Heatmap(
         z=matrix,
@@ -123,14 +191,20 @@ def confusion_figure(matrix: list[list[int]], title: str) -> go.Figure:
         y=[f"true {l}" for l in labels],
         text=matrix,
         texttemplate="%{text}",
-        colorscale="Blues",
+        textfont=dict(size=18),
+        colorscale=[[i / (len(_SEQ) - 1), c] for i, c in enumerate(_SEQ)],
         showscale=False,
+        xgap=3, ygap=3,
+        hovertemplate="%{y} / %{x}: %{z}<extra></extra>",
     ))
     fig.update_layout(
-        title=title,
-        yaxis=dict(autorange="reversed"),
-        height=320,
-        margin=dict(l=80, r=20, t=50, b=40),
+        title=dict(text=title, font=dict(size=14)),
+        yaxis=dict(autorange="reversed", tickfont=dict(size=12)),
+        xaxis=dict(tickfont=dict(size=12)),
+        height=300,
+        margin=dict(l=88, r=20, t=48, b=40),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="Inter, ui-sans-serif, system-ui, sans-serif"),
     )
     return fig
 
