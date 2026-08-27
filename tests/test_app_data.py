@@ -1,0 +1,131 @@
+import json
+
+import pandas as pd
+import pytest
+
+from app import data
+
+
+def _result_fixture():
+    """A miniature stand-in for mc_dropout_true_holdout_result.json.
+
+    Four samples covering every case the UI must render: a correct confident
+    cvPTC, a correct confident fvPTC, an incorrect flagged call, and a
+    correct flagged call.
+    """
+    return {
+        "n_mc_passes": 50,
+        "sanity_check_standard_inference": {
+            "mcc": 0.5831, "auc": 0.8097, "acc": 0.8478,
+        },
+        "full_set_mc_dropout": {
+            "mcc": 0.5591, "auc": 0.8595, "acc": 0.8370,
+            "recall": 0.6522, "precision": 0.6818,
+            "confusion_matrix": [[62, 7], [8, 15]],
+        },
+        "uncertainty_threshold": 0.1,
+        "n_confident": 2,
+        "n_flagged": 2,
+        "frac_flagged": 0.5,
+        "confident_subset_metrics": {
+            "n": 2, "mcc": 0.7379, "auc": 0.9356, "acc": 0.94,
+            "recall": 0.8333, "precision": 0.7143,
+            "confusion_matrix": [[42, 2], [1, 5]],
+        },
+        "flagged_subset_metrics": {
+            "n": 2, "mcc": 0.3977, "auc": 0.6941, "acc": 0.7143,
+            "recall": 0.5882, "precision": 0.6667,
+            "confusion_matrix": [[20, 5], [7, 10]],
+        },
+        "per_sample": [
+            {"idx": 0, "true_label": 0, "pred_label": 0,
+             "pred_proba_fvptc": 0.009, "uncertainty": 0.030, "confident": True},
+            {"idx": 1, "true_label": 1, "pred_label": 1,
+             "pred_proba_fvptc": 0.916, "uncertainty": 0.089, "confident": True},
+            {"idx": 2, "true_label": 1, "pred_label": 0,
+             "pred_proba_fvptc": 0.097, "uncertainty": 0.143, "confident": False},
+            {"idx": 3, "true_label": 0, "pred_label": 0,
+             "pred_proba_fvptc": 0.250, "uncertainty": 0.260, "confident": False},
+        ],
+    }
+
+
+@pytest.fixture
+def result_path(tmp_path):
+    path = tmp_path / "result.json"
+    path.write_text(json.dumps(_result_fixture()))
+    return path
+
+
+def test_load_results_returns_none_when_file_missing(tmp_path):
+    assert data.load_results(tmp_path / "nope.json") is None
+
+
+def test_load_predictions_returns_none_when_file_missing(tmp_path):
+    assert data.load_predictions(tmp_path / "nope.json") is None
+
+
+def test_predictions_frame_has_one_row_per_sample(result_path):
+    df = data.load_predictions(result_path)
+    assert len(df) == 4
+    assert list(df["sample_index"]) == [0, 1, 2, 3]
+
+
+def test_predictions_frame_maps_labels_to_subtype_names(result_path):
+    df = data.load_predictions(result_path)
+    assert list(df["true_subtype"]) == ["cvPTC", "fvPTC", "fvPTC", "cvPTC"]
+    assert list(df["pred_subtype"]) == ["cvPTC", "fvPTC", "cvPTC", "cvPTC"]
+
+
+def test_predictions_frame_marks_correctness(result_path):
+    df = data.load_predictions(result_path)
+    assert list(df["correct"]) == [True, True, False, True]
+
+
+def test_predictions_frame_carries_confidence(result_path):
+    df = data.load_predictions(result_path)
+    assert list(df["is_confident"]) == [True, True, False, False]
+    assert df.loc[0, "uncertainty"] == pytest.approx(0.030)
+
+
+def test_sample_choices_are_label_value_pairs_without_the_answer(result_path):
+    df = data.load_predictions(result_path)
+    choices = data.sample_choices(df)
+    assert choices[0] == ("Sample #0", 0)
+    assert choices[3] == ("Sample #3", 3)
+    # The ground truth must not leak into the dropdown label.
+    for label, _ in choices:
+        assert "cvPTC" not in label and "fvPTC" not in label
+
+
+def test_get_sample_returns_the_requested_row(result_path):
+    df = data.load_predictions(result_path)
+    row = data.get_sample(df, 2)
+    assert row["sample_index"] == 2
+    assert row["true_subtype"] == "fvPTC"
+    assert row["pred_subtype"] == "cvPTC"
+
+
+def test_get_sample_raises_for_unknown_index(result_path):
+    df = data.load_predictions(result_path)
+    with pytest.raises(KeyError):
+        data.get_sample(df, 99)
+
+
+def test_cohort_metrics_exposes_both_prediction_paths(result_path):
+    result = data.load_results(result_path)
+    metrics = data.cohort_metrics(result)
+    assert metrics["mc_dropout"]["mcc"] == pytest.approx(0.5591)
+    assert metrics["standard"]["mcc"] == pytest.approx(0.5831)
+    assert metrics["uncertainty_threshold"] == pytest.approx(0.1)
+    assert metrics["n_flagged"] == 2
+
+
+def test_real_repo_data_loads_with_all_92_samples():
+    """Guards the committed file's shape, not just the fixture's."""
+    df = data.load_predictions()
+    assert df is not None, f"expected {data.RESULT_JSON} to exist"
+    assert len(df) == 92
+    assert set(df["true_label"]) == {0, 1}
+    assert int((df["true_label"] == 1).sum()) == 23
+    assert int((df["true_label"] == 0).sum()) == 69

@@ -1,0 +1,106 @@
+"""Data loading for the methylation demo.
+
+Reads only files already committed to this repo. No TensorFlow, no model
+checkpoints, no code/.env -- the demo must run on a fresh clone.
+
+Every loader takes an explicit optional path so tests can point it at a
+fixture rather than the real file.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pandas as pd
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+IG_DIR = REPO_ROOT / "Dataset" / "Datasets" / "ig_full_92"
+RESULT_JSON = REPO_ROOT / "code" / "thyroid" / "mc_dropout_true_holdout_result.json"
+
+#: 'follicolar' in the source tensors: 0 = classical variant, 1 = follicular variant.
+SUBTYPES = {0: "cvPTC", 1: "fvPTC"}
+
+
+def load_results(path: Path | None = None) -> dict | None:
+    """Parse the step14 result JSON, or None if it is not there.
+
+    Returning None rather than raising lets the app start and explain itself
+    instead of crashing on a fresh clone with missing data.
+    """
+    path = Path(path) if path is not None else RESULT_JSON
+    if not path.exists():
+        return None
+    with open(path) as f:
+        return json.load(f)
+
+
+def predictions_frame(result: dict) -> pd.DataFrame:
+    """Shape result['per_sample'] into the frame the UI consumes.
+
+    NOTE: these are MC Dropout predictions (mean over 50 stochastic passes),
+    not standard inference -- see step14_mc_dropout_true_holdout.py:202-206.
+    """
+    df = pd.DataFrame(result["per_sample"])
+    df = df.rename(columns={
+        "idx": "sample_index",
+        "pred_proba_fvptc": "prob_fvptc",
+        "confident": "is_confident",
+    })
+    df["true_subtype"] = df["true_label"].map(SUBTYPES)
+    df["pred_subtype"] = df["pred_label"].map(SUBTYPES)
+    df["correct"] = df["pred_label"] == df["true_label"]
+    return df[[
+        "sample_index", "true_label", "true_subtype",
+        "pred_label", "pred_subtype", "prob_fvptc",
+        "uncertainty", "is_confident", "correct",
+    ]]
+
+
+def load_predictions(path: Path | None = None) -> pd.DataFrame | None:
+    """The per-sample table, or None when the source JSON is missing."""
+    result = load_results(path)
+    if result is None:
+        return None
+    return predictions_frame(result)
+
+
+def sample_choices(df: pd.DataFrame) -> list[tuple[str, int]]:
+    """Dropdown entries.
+
+    Deliberately carries no label: the ground truth must not be on screen
+    before the prediction is.
+    """
+    return [(f"Sample #{i}", int(i)) for i in df["sample_index"]]
+
+
+def get_sample(df: pd.DataFrame, sample_index: int) -> pd.Series:
+    """One row by sample_index. Raises KeyError if absent."""
+    match = df[df["sample_index"] == sample_index]
+    if match.empty:
+        raise KeyError(f"no sample with index {sample_index}")
+    return match.iloc[0]
+
+
+def cohort_metrics(result: dict) -> dict:
+    """Cohort-level figures for the Cohort tab.
+
+    Keeps the two prediction paths under separate keys so the UI cannot
+    accidentally present one as the other.
+    """
+    standard = result["sanity_check_standard_inference"]
+    return {
+        "n_test": len(result["per_sample"]),
+        "n_mc_passes": result["n_mc_passes"],
+        "standard": {
+            "mcc": standard["mcc"],
+            "auc": standard["auc"],
+            "accuracy": standard["acc"],
+        },
+        "mc_dropout": result["full_set_mc_dropout"],
+        "uncertainty_threshold": result["uncertainty_threshold"],
+        "n_confident": result["n_confident"],
+        "n_flagged": result["n_flagged"],
+        "frac_flagged": result["frac_flagged"],
+        "confident": result["confident_subset_metrics"],
+        "flagged": result["flagged_subset_metrics"],
+    }
