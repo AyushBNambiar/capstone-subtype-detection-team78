@@ -12,7 +12,7 @@ The cvPTC/fvPTC distinction affects prognosis and management, and fvPTC in parti
 
 Two design commitments follow from that, and they constrain most of the decisions in this repo:
 
-- **Explainability is a gate, not a demo.** SHAP for the methylation branch, Grad-CAM for the image branch. The image branch is not considered done until Grad-CAM has been run systematically (not on 2–3 cherry-picked tiles) and shown to attend to real morphology.
+- **Explainability is a gate, not a demo.** Integrated Gradients for the methylation branch, Grad-CAM for the image branch. The image branch is not considered done until Grad-CAM has been run systematically (not on 2–3 cherry-picked tiles) and shown to attend to real morphology.
 - **Confidence must be validated before it is reported.** Raw softmax is not confidence. The methylation branch's MC Dropout uncertainty was only accepted as a confidence signal after it was re-checked on the true held-out test set (see below).
 
 ---
@@ -23,7 +23,7 @@ Two design commitments follow from that, and they constrain most of the decision
 |---|---|---|
 | **Methylation (1D CNN)** | ✅ Production model locked in | Test MCC **0.583**, AUC **0.810**, accuracy **0.848** on 92 held-out samples |
 | **MC Dropout confidence** | ✅ Validated on held-out data | Confident 54% of cases: MCC **0.738** vs 0.559 full-set |
-| **SHAP explainability** | ⚠️ Not complete | `Explainability.ipynb` still targets the *old, broken* architecture |
+| **IG explainability** | ✅ Validated on all 92 held-out samples | Completeness check passes for every sample (90 standard-tier, 2 doubled-tier, zero flagged) |
 | **Image (2D CNN)** | 🔨 Tiling complete, model training pending | Stage 3 tiling: **134/134** cases, 350,600 tiles |
 | **Fusion** | ⛔ Not started | Blocked on the image branch |
 
@@ -125,6 +125,14 @@ The original "confident subset MCC 0.89" figure was computed **in-sample** on tr
 
 The signal is real and transfers — but it is 0.74, not 0.89, and **46% of cases get flagged for review**, not a small fraction. Fusion design should treat that as a meaningful per-case confidence signal with that caveat attached.
 
+### Explainability — Integrated Gradients, not SHAP
+
+SHAP was tried first and abandoned: both `shap.DeepExplainer` and `shap.GradientExplainer` failed outright (`"gradient registry has no entry for: shap_LeakyRelu"`, then `shap_StridedSlice`) — SHAP's TF explainers route gradients through their own renamed-op registry, and it doesn't cover every op this frozen backbone uses. This is a library/op-coverage incompatibility, not a data or model problem. `Explainability.ipynb` is the leftover SHAP notebook and also still targets the old, pre-fix architecture — it is dead, not just stale.
+
+**Integrated Gradients** (`integrated_gradients.py`) replaced it: it only needs native `tf.GradientTape` autodiff, satisfies the same completeness axiom SHAP values do, and is a standard attribution method in its own right. Baseline is 0.5 per probe (maximal methylation uncertainty — a real "no information" reference for beta values, not an arbitrary zero vector, which would falsely assert "fully unmethylated").
+
+Every attribution goes through a **verify-then-refine escalation ladder** (`ig_escalation_ladder.py`) — Tier 1 (51 steps) → Tier 2 (101 steps) → Tier 3 (non-uniform, refined around the largest gradient jump) → Tier 4 (flagged "unreliable") — rather than trusting an unchecked result. All 92 held-out samples pass the completeness check: 90 at Tier 1, 2 at Tier 2, **zero flagged**. Full 92-sample attribution and probe ranking: `step16_ig_full_probe_ranking.py` → `Dataset/Datasets/ig_full_92/`.
+
 ---
 
 ## Image branch (in progress)
@@ -193,7 +201,7 @@ Only code, docs and small metadata are tracked. Bulk data, tiles, tensors and ch
 │   ├── preprocessing/            ThyroidDataset.ipynb — builds training tensors
 │   ├── thyroid/
 │   │   ├── FinalModel_modified.ipynb    current methylation notebook
-│   │   ├── Explainability.ipynb         SHAP — ⚠️ targets the OLD architecture
+│   │   ├── Explainability.ipynb         dead — abandoned SHAP attempt, targets the OLD architecture
 │   │   ├── MethylationRemediation.ipynb / MethylationResultsVisualization.ipynb
 │   │   └── *_result.json                MC Dropout + PCA sweep results
 │   └── scripts/
@@ -268,7 +276,6 @@ These come from repeated experience on this project, not from style preference:
 
 ## Known gaps
 
-- SHAP has no trustworthy result and needs retargeting at the locked-in pipeline
 - `TCGA-FY-A4B0` relabel still unapplied to training tensors
 - Only 27 of 92 `PairedDemoSet` patients have a downloaded slide ([`docs/follow_up_items.txt`](docs/follow_up_items.txt))
 - 2D CNN not yet trained; must clear the pre-registered site-only baseline (0.815 test / 0.858 cohort) and the DJ-only split gate before a result means anything (see [`docs/image_branch_preregistration.md`](docs/image_branch_preregistration.md))
