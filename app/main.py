@@ -42,6 +42,80 @@ CAVEATS = """
 """
 
 
+
+CSS = """
+:root, .gradio-container {
+  --pd-ink: var(--body-text-color);
+  --pd-muted: var(--body-text-color-subdued);
+  --pd-line: var(--border-color-primary);
+  --pd-surface: var(--background-fill-secondary);
+}
+.gradio-container { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+
+.pd-card {
+  border: 1px solid var(--pd-line); border-radius: 14px;
+  padding: 18px 20px 16px; background: var(--pd-surface);
+}
+.pd-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.pd-eyebrow {
+  font-size: 11px; letter-spacing:.09em; text-transform:uppercase;
+  color: var(--pd-muted); font-weight:600;
+}
+.pd-chip {
+  font-size:12px; font-weight:650; padding:4px 11px; border-radius:999px;
+  letter-spacing:.01em; white-space:nowrap;
+}
+.pd-hero {
+  font-size: 40px; line-height:1.1; font-weight:680; margin:10px 0 2px;
+  letter-spacing:-.02em; color: var(--pd-ink);
+}
+.pd-sub { font-size:13px; color: var(--pd-muted); margin-bottom:16px; }
+.pd-barwrap {
+  height:9px; border-radius:999px; background: var(--pd-line);
+  overflow:hidden;
+}
+.pd-bar { height:100%; border-radius:999px; background:#e66767; }
+.pd-scale {
+  display:flex; justify-content:space-between; font-size:11px;
+  color: var(--pd-muted); margin-top:6px;
+}
+.pd-scale span:nth-child(2) { font-weight:650; color: var(--pd-ink); }
+
+.pd-tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:14px; }
+.pd-tile {
+  border:1px solid var(--pd-line); border-radius:12px; padding:13px 15px;
+  background: var(--pd-surface);
+}
+.pd-tile-k {
+  font-size:11px; letter-spacing:.07em; text-transform:uppercase;
+  color:var(--pd-muted); font-weight:600;
+}
+.pd-tile-v {
+  font-size:25px; font-weight:660; margin:5px 0 3px;
+  letter-spacing:-.015em; color:var(--pd-ink);
+}
+.pd-tile-n { font-size:11.5px; color:var(--pd-muted); }
+.pd-dot {
+  display:inline-block; width:7px; height:7px; border-radius:999px;
+  margin-right:6px; vertical-align:middle;
+}
+.pd-dot.ok { background:#0ca30c; }
+.pd-dot.warn { background:#fab219; }
+
+@media (max-width: 760px) { .pd-tiles { grid-template-columns:1fr; } }
+"""
+
+THEME = gr.themes.Soft(
+    primary_hue=gr.themes.colors.blue,
+    neutral_hue=gr.themes.colors.slate,
+    radius_size=gr.themes.sizes.radius_lg,
+    font=[gr.themes.GoogleFont("Inter"), "ui-sans-serif", "system-ui", "sans-serif"],
+).set(
+    body_background_fill="*neutral_50",
+    block_border_width="1px",
+    block_shadow="none",
+)
+
 def build_demo() -> gr.Blocks:
     predictions = data.load_predictions()
     result = data.load_results()
@@ -61,9 +135,13 @@ def build_demo() -> gr.Blocks:
         def show(sample_index: int, k: int):
             row = data.get_sample(predictions, int(sample_index))
             top = data.top_probes_for_sample(int(sample_index), int(k))
+            band = data.band_for_sample(predictions, int(sample_index))
+            position = data.cohort_position(predictions, int(sample_index))
             return (
                 panels.prediction_card(row),
+                panels.stat_tiles(row, threshold, band),
                 panels.confidence_line(row, threshold),
+                panels.calibration_line(band, position),
                 panels.ig_figure(top),
                 panels.tier_note(tiers.get(int(sample_index))),
             )
@@ -82,16 +160,17 @@ def build_demo() -> gr.Blocks:
                         label="Probes shown in the attribution chart",
                     )
                 with gr.Column(scale=2):
-                    card = gr.Markdown()
+                    card = gr.HTML()
+                    tiles = gr.HTML()
                     confidence = gr.Markdown()
+                    calibration = gr.Markdown()
                     ig_plot = gr.Plot()
                     tier = gr.Markdown()
 
+            outputs = [card, tiles, confidence, calibration, ig_plot, tier]
             for control in (dropdown, top_k):
-                control.change(show, [dropdown, top_k],
-                               [card, confidence, ig_plot, tier])
-            demo.load(show, [dropdown, top_k],
-                      [card, confidence, ig_plot, tier])
+                control.change(show, [dropdown, top_k], outputs)
+            demo.load(show, [dropdown, top_k], outputs)
 
         with gr.Tab("Cohort"):
             gr.Markdown(
@@ -118,4 +197,5 @@ def build_demo() -> gr.Blocks:
 
 
 if __name__ == "__main__":
-    build_demo().launch()
+    # Gradio 6 takes theme and css at launch time, not on the Blocks.
+    build_demo().launch(theme=THEME, css=CSS)
