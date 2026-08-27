@@ -27,7 +27,7 @@ Two design commitments follow from that, and they constrain most of the decision
 | **Image (2D CNN)** | 🔨 Tiling complete, model training pending | Stage 3 tiling: **134/134** cases, 350,600 tiles |
 | **Fusion** | ⛔ Not started | Blocked on the image branch |
 
-Full narrative, including every negative result: **[`docs/HANDOVER_PROJECT_CONTEXT.md`](docs/HANDOVER_PROJECT_CONTEXT.md)** — read this before touching anything.
+This README is the narrative of record — the earlier standalone handover doc was folded into it and removed to avoid two documents drifting apart.
 
 ---
 
@@ -42,7 +42,7 @@ This is load-bearing. An earlier version of this project built its cvPTC class b
 - 461 methylation samples (359 cvPTC / 102 fvPTC) → 368 train / 93 test (`random_state=2569`)
 - 457 of 461 (99.1%) have a matching TCGA-THCA image case — real patient-level pairing is possible
 - All 93 test-split samples are paired; the held-out set is fully multimodal
-- 4 label disagreements against TCGA's clinical record were resolved via `consistent_pathology_review`: 3 relabelled to fvPTC, 1 (`TCGA-FY-A3R9`) **excluded** rather than guessed. Reasoning in [`docs/label_corrections_log.txt`](docs/label_corrections_log.txt).
+- 4 label disagreements against TCGA's clinical record were resolved via `consistent_pathology_review`: 3 relabelled to fvPTC, 1 (`TCGA-FY-A3R9`) **excluded** rather than guessed.
 - Final held-out test set: **92 samples, 69 cvPTC / 23 fvPTC**
 
 > ⚠️ **`TCGA-FY-A4B0`'s relabel is logged but not yet applied** to the training tensors. Apply it (via `code/scripts/rebuild_final_data.py`) before any retrain.
@@ -98,6 +98,7 @@ Every config below was evaluated over **5 seeds × 5 folds = 25 runs** (`step5_s
 | Partial backbone fine-tune (last Conv1D block) | — | **Collapsed** — `val_accuracy` frozen at 0.2162 for 13+ epochs |
 | Alternate checkpoints (`standard-relu`, `solid-only`) | 0.559 / 0.491 | CV win did **not** hold on test — checkpoint choice doesn't matter here |
 | PCA sweep {20, 35, 50, 75, 100, 150} | all within ±1 std | 50 confirmed as reasonable, not lucky |
+| IG-informed reduced probe set (`step17_ig_reduced_probeset_cv.py`, top-K by mean\|IG\| for K∈{100,250,500}) | see script output | Post-hoc, run after IG landed — not yet folded into a written verdict |
 
 SMOTE was **skipped by decision** — synthetic non-patient data cuts against the transparency goal. `class_weight='balanced'` is used instead.
 
@@ -133,6 +134,8 @@ SHAP was tried first and abandoned: both `shap.DeepExplainer` and `shap.Gradient
 
 Every attribution goes through a **verify-then-refine escalation ladder** (`ig_escalation_ladder.py`) — Tier 1 (51 steps) → Tier 2 (101 steps) → Tier 3 (non-uniform, refined around the largest gradient jump) → Tier 4 (flagged "unreliable") — rather than trusting an unchecked result. All 92 held-out samples pass the completeness check: 90 at Tier 1, 2 at Tier 2, **zero flagged**. Full 92-sample attribution and probe ranking: `step16_ig_full_probe_ranking.py` → `Dataset/Datasets/ig_full_92/`.
 
+Getting there wasn't clean either: one pathological sample (idx 0) showed a sharp, non-monotonic spike late in its interpolation path under the original zero-vector baseline. A finite-difference check ruled out a gradient bug; a path survey found the same spike pattern in 81% of samples. Fixed two ways — the non-uniform Tier-3 schedule above, and separately, switching to the per-probe mean-baseline described above (`ig_finite_diff_check.py`, `ig_path_survey.py`, `ig_mean_baseline_completeness.py`).
+
 ---
 
 ## Image branch (in progress)
@@ -154,9 +157,9 @@ TCGA-THCA slides here are **multi-instance DICOM WSIs** — one `.dcm` per pyram
 
 Each is documented permanently rather than silently mitigated.
 
-**Nuclear density** ([doc](docs/image_branch_nuclear_density_confound_check.md)) — cvPTC tiles are genuinely denser than fvPTC (p=2.6e-6, Cohen's d=0.70). Since growth pattern *is* the diagnostic distinction, full distribution-matching would fight real biology; both tails are trimmed instead, with cutoffs set by visual calibration rather than blind percentiles.
+**Nuclear density** (`image_stage2_density_cutoff_calibration.py`) — cvPTC tiles are genuinely denser than fvPTC (p=2.6e-6, Cohen's d=0.70). Since growth pattern *is* the diagnostic distinction, full distribution-matching would fight real biology; both tails are trimmed instead, with cutoffs set by visual calibration rather than blind percentiles.
 
-**TSS site / scanner** ([doc](docs/image_branch_tss_site_confound_check.md)) — the single site `TCGA-EM-*` accounts for **37/69 fvPTC cases and 0/65 cvPTC cases**. Any tile from an EM slide is deterministically fvPTC regardless of content. There is no EM-sourced cvPTC to balance against, so **no split strategy fixes this** — the split is stratified by site anyway (free, strictly better), and an EM-vs-non-EM subgroup evaluation is now a **required** post-training step, reported both tile-pooled and case-level.
+**TSS site / scanner** (`image_stage2_tss_site_line_check.py`) — the single site `TCGA-EM-*` accounts for **37/69 fvPTC cases and 0/65 cvPTC cases**. Any tile from an EM slide is deterministically fvPTC regardless of content. There is no EM-sourced cvPTC to balance against, so **no split strategy fixes this** — the split is stratified by site anyway (free, strictly better), and an EM-vs-non-EM subgroup evaluation is now a **required** post-training step, reported both tile-pooled and case-level.
 
 **Thin-line artifacts as a second site proxy** — EM tiles are flagged for thin dark lines at 0.28% vs 9.07% elsewhere, a **~32× gap**. Line presence is itself an independently-learnable proxy for class. Two filter rules were also caught wrong by visual inspection: a hue-based ink detector false-positived on 35% of tiles (dense hematoxylin resembles ink in hue space) and a "blur" detector was actually measuring low texture.
 
@@ -176,14 +179,17 @@ Train 107 (53 cv / 54 fv), test 27 (12 cv / 15 fv). The 27 test cases are exactl
 
 ## Demo
 
-A Gradio app (`app/`) walks through the methylation branch's predictions on the 92-sample held-out set: verdict, MC Dropout confidence, per-sample IG attribution, escalation tier, and held-out calibration context (how often the held-out set was right at that confidence level, using equal-count probability bands with Wilson intervals). No `code/.env`, checkpoints, or TensorFlow needed — every input is already committed.
+A Gradio app (`app/`) walks through the methylation branch's predictions on the 92-sample held-out set: verdict, MC Dropout confidence, per-sample IG attribution, escalation tier, and held-out calibration context (how often the held-out set was right at that confidence level, using equal-count probability bands with Wilson intervals). No `code/.env`, checkpoints, or TensorFlow needed — every input is already committed. The sample dropdown deliberately shows no ground-truth label (`Sample #N` only) — the prediction has to stand on its own before the answer is revealed.
 
 ```bash
 python3 -m pip install -r app/requirements.txt
 python3 -m app.main        # run from the repository root
+python3 -m pytest tests/ -v # 56 tests, app/data.py + app/panels.py
 ```
 
-The image branch has no trained model yet, so the demo covers one branch only and performs no fusion. Per-sample probabilities shown are MC Dropout (MCC 0.5591) — distinct from the README's headline MCC 0.5831, which is standard inference with dropout off; the Cohort tab labels both separately. Details and test instructions: [`app/README.md`](app/README.md).
+The image branch has no trained model yet, so the demo covers one branch only and performs no fusion. Per-sample probabilities shown are MC Dropout (MCC 0.5591) — distinct from the README's headline MCC 0.5831, which is standard inference with dropout off; the Cohort tab labels both separately.
+
+This is **Phase 1** — everything above runs off committed JSON/`.npy` files, no model access required. **Phase 2** (`code/scripts/export_demo_predictions.py`, standard-inference predictions with real patient barcodes instead of `Sample #N`) is specced in [`docs/RUNBOOK_demo_on_model_machine.md`](docs/RUNBOOK_demo_on_model_machine.md) but **the export script does not exist yet** — it can only be written and tested on a machine holding the model artifacts. Details and test instructions: [`app/README.md`](app/README.md).
 
 ---
 
@@ -196,26 +202,35 @@ Only code, docs and small metadata are tracked. Bulk data, tiles, tensors and ch
 │   ├── main.py               app entrypoint
 │   ├── data.py                loads predictions, IG attributions, calibration bands
 │   └── panels.py              result card, stat tiles, charts
+├── tests/                   56 passing — app/data.py + app/panels.py
 ├── code/
 │   ├── config.py                 loads paths from .env (not committed)
 │   ├── preprocessing/            ThyroidDataset.ipynb — builds training tensors
 │   ├── thyroid/
-│   │   ├── FinalModel_modified.ipynb    current methylation notebook
-│   │   ├── Explainability.ipynb         dead — abandoned SHAP attempt, targets the OLD architecture
-│   │   ├── MethylationRemediation.ipynb / MethylationResultsVisualization.ipynb
-│   │   └── *_result.json                MC Dropout + PCA sweep results
+│   │   ├── FinalModel_modified.ipynb          current methylation notebook
+│   │   ├── FinalModel.ipynb                   dead — pre-fix original, kept for history
+│   │   ├── MachineLearningModels.ipynb        exploratory classical-ML sweep, not the production path
+│   │   ├── Explainability.ipynb               dead — abandoned SHAP attempt, targets the OLD architecture
+│   │   ├── MethylationRemediation.ipynb / MethylationResultsVisualization.ipynb   generated by build_*_notebook.py, not hand-edited
+│   │   └── *_result.json                      MC Dropout + PCA sweep results
 │   └── scripts/
 │       ├── step1–step4      diagnosis of the collapse bug, and the fix
 │       ├── step5–step15     seeded harness, fine-tuning, lock-in, calibration, sweeps
+│       ├── step16–step17    IG full-cohort attribution + IG-informed reduced probe set
+│       ├── ig_*.py          IG implementation, escalation ladder, and the baseline/path debugging trail
+│       ├── shap_*.py        dead — the three abandoned SHAP attempts (see Explainability above)
 │       ├── image_stage1–3   POC → filtering → full tiling run
 │       ├── download_*.py    TCGA-THCA slides (IDC), IBIA benign
 │       └── rebuild_final_data.py  rebuilds tensors with label corrections applied
 ├── Dataset/
-│   ├── Datasets/            cohort tables, case lists, split CSV, IBIA metadata
+│   ├── Datasets/            cohort tables, case lists, split CSV, IBIA metadata, ig_full_92/
 │   ├── TCGA_Tiles/_manifests/   per-case tiling manifests (resumability state)
 │   ├── conda/spec-file.txt  conda environment spec (linux-64)
 │   └── tcga_thca_download_subset.csv   the 134-case download plan
-└── docs/                    handovers, confound checks, label log, follow-ups
+├── docs/
+│   ├── RUNBOOK_demo_on_model_machine.md    Phase 2 export procedure (script not written yet)
+│   └── image_branch_preregistration.md     pre-registered image-branch baseline, written before training
+└── scratch_mc_cells.txt    raw notebook-cell dump from debugging — not a deliverable, ignore it
 ```
 
 ---
@@ -277,16 +292,18 @@ These come from repeated experience on this project, not from style preference:
 ## Known gaps
 
 - `TCGA-FY-A4B0` relabel still unapplied to training tensors
-- Only 27 of 92 `PairedDemoSet` patients have a downloaded slide ([`docs/follow_up_items.txt`](docs/follow_up_items.txt))
+- Only 27 of 92 `PairedDemoSet` patients have a downloaded slide
 - 2D CNN not yet trained; must clear the pre-registered site-only baseline (0.815 test / 0.858 cohort) and the DJ-only split gate before a result means anything (see [`docs/image_branch_preregistration.md`](docs/image_branch_preregistration.md))
 - Not attempted: deeper backbone fine-tuning — deprioritized given the last-block collapse
 - Demo covers the methylation branch only — no image branch, no fusion yet
+- Demo Phase 2 (`code/scripts/export_demo_predictions.py`, real barcodes + standard-inference predictions) is specced but not written — see [`docs/RUNBOOK_demo_on_model_machine.md`](docs/RUNBOOK_demo_on_model_machine.md)
+- `step17_ig_reduced_probeset_cv.py` ran but its result was never folded into a written verdict
 - CpG probe annotation, results table, Docker/ONNX packaging
 
 ---
 
 ## Attribution & license
 
-The pan-cancer methylation backbone and the original preprocessing approach derive from prior published work — see [`docs/Readme.txt`](docs/Readme.txt) for the upstream reproduction instructions and `Dataset/Datasets/GDC_samples.csv` for pan-cancer pretraining data provenance. The 121GB raw pan-cancer download itself was not retained; the trained checkpoints are.
+The pan-cancer methylation backbone and the original preprocessing approach derive from prior published work — see `Dataset/Datasets/GDC_samples.csv` for pan-cancer pretraining data provenance. The 121GB raw pan-cancer download itself was not retained; the trained checkpoints are.
 
-Licensed under **GPL-3.0** — see [`docs/LICENSE`](docs/LICENSE).
+Licensed under **GPL-3.0** — see [`LICENSE`](LICENSE).
