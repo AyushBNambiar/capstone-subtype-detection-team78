@@ -24,7 +24,7 @@ Two design commitments follow from that, and they constrain most of the decision
 | **Methylation (1D CNN)** | ✅ Production model locked in | Test MCC **0.583**, AUC **0.810**, accuracy **0.848** on 92 held-out samples |
 | **MC Dropout confidence** | ✅ Validated on held-out data | Confident 54% of cases: MCC **0.738** vs 0.559 full-set |
 | **SHAP explainability** | ⚠️ Not complete | `Explainability.ipynb` still targets the *old, broken* architecture |
-| **Image (2D CNN)** | 🔨 In progress — tiling | Stage 3 full-run at **36 / 134** cases |
+| **Image (2D CNN)** | 🔨 Tiling complete, model training pending | Stage 3 tiling: **134/134** cases, 350,600 tiles |
 | **Fusion** | ⛔ Not started | Blocked on the image branch |
 
 Full narrative, including every negative result: **[`docs/HANDOVER_PROJECT_CONTEXT.md`](docs/HANDOVER_PROJECT_CONTEXT.md)** — read this before touching anything.
@@ -135,7 +135,7 @@ TCGA-THCA slides here are **multi-instance DICOM WSIs** — one `.dcm` per pyram
 
 1. **Stage 1 — POC** (`image_stage1_poc.py`) ✅ Pyramid has only 4 levels `[0, 2, 4, 5]`; there is no native ~20× level, so tiles are read at 1024×1024 native ~40× then Lanczos-downsampled 2× to 512×512.
 2. **Stage 2 — filtering** (`image_stage2_filtering.py`) ✅ Tissue → blur → ink → thin-line → density. Test-case funnel: 10,416 grid cells → 3,668 tissue-kept → **3,354 final** (91.4% survival).
-3. **Stage 3 — full 134-case run** (`image_stage3_full_run.py`) 🔨 **36/134 done.** ~314k tiles, ~147GB, ~2.5h wall time at 20 workers.
+3. **Stage 3 — full 134-case run** (`image_stage3_full_run.py`) ✅ **134/134 done.** 350,600 tiles, ~130h wall time. Model training is the next step (pending).
 4. Macenko stain normalization — pending
 5. 2D CNN training, **case-level split** — pending
 6. Grad-CAM validation gate + EM-site subgroup eval — pending
