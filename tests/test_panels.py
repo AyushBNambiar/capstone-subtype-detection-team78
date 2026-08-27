@@ -1,0 +1,130 @@
+import pandas as pd
+import pytest
+
+from app import panels
+
+
+def _row(**overrides):
+    row = {
+        "sample_index": 12,
+        "true_label": 1,
+        "true_subtype": "fvPTC",
+        "pred_label": 1,
+        "pred_subtype": "fvPTC",
+        "prob_fvptc": 0.916,
+        "uncertainty": 0.089,
+        "is_confident": True,
+        "correct": True,
+    }
+    row.update(overrides)
+    return pd.Series(row)
+
+
+def test_prediction_card_shows_prediction_and_truth():
+    text = panels.prediction_card(_row())
+    assert "fvPTC" in text
+    assert "Sample #12" in text
+    assert "91.6%" in text
+
+
+def test_prediction_card_marks_a_correct_call():
+    assert "✓" in panels.prediction_card(_row())
+
+
+def test_prediction_card_marks_an_incorrect_call():
+    text = panels.prediction_card(
+        _row(pred_label=0, pred_subtype="cvPTC", correct=False)
+    )
+    assert "✗" in text
+    assert "cvPTC" in text and "fvPTC" in text
+
+
+def test_confidence_line_reports_a_confident_sample():
+    text = panels.confidence_line(_row(), threshold=0.1)
+    assert "Confident" in text
+    assert "Flagged" not in text
+    assert "0.089" in text
+    assert "0.1" in text
+
+
+def test_confidence_line_reports_a_flagged_sample():
+    text = panels.confidence_line(
+        _row(uncertainty=0.26, is_confident=False), threshold=0.1
+    )
+    assert "Flagged for review" in text
+
+
+def test_tier_note_reports_tier_and_error():
+    text = panels.tier_note({"idx": 7, "tier": "doubled", "rel_err": 0.0421,
+                             "n_points": 101})
+    assert "doubled" in text
+    assert "0.0421" in text or "4.21" in text
+
+
+def test_tier_note_handles_a_missing_entry():
+    assert panels.tier_note(None) != ""
+
+
+def test_ig_figure_plots_one_bar_per_probe():
+    df = pd.DataFrame({
+        "probe_index": [3, 1],
+        "probe_id": ["cg000003", "cg000001"],
+        "ig_value": [0.9, -0.5],
+        "abs_ig": [0.9, 0.5],
+        "direction": ["toward fvPTC", "toward cvPTC"],
+    })
+    fig = panels.ig_figure(df)
+    plotted = sum(len(trace.x) for trace in fig.data)
+    assert plotted == 2
+
+
+def test_ig_figure_separates_the_two_directions():
+    df = pd.DataFrame({
+        "probe_index": [3, 1],
+        "probe_id": ["cg000003", "cg000001"],
+        "ig_value": [0.9, -0.5],
+        "abs_ig": [0.9, 0.5],
+        "direction": ["toward fvPTC", "toward cvPTC"],
+    })
+    fig = panels.ig_figure(df)
+    names = {trace.name for trace in fig.data}
+    assert names == {"toward fvPTC", "toward cvPTC"}
+
+
+def test_confusion_figure_builds_without_error():
+    fig = panels.confusion_figure([[62, 7], [8, 15]], "MC Dropout")
+    assert fig.layout.title.text == "MC Dropout"
+
+
+def _metrics():
+    return {
+        "n_test": 92,
+        "n_mc_passes": 50,
+        "standard": {"mcc": 0.5831, "auc": 0.8097, "accuracy": 0.8478},
+        "mc_dropout": {"mcc": 0.5591, "auc": 0.8595, "acc": 0.8370,
+                       "recall": 0.6522, "precision": 0.6818,
+                       "confusion_matrix": [[62, 7], [8, 15]]},
+        "uncertainty_threshold": 0.1,
+        "n_confident": 50,
+        "n_flagged": 42,
+        "frac_flagged": 0.4565,
+        "confident": {"n": 50, "mcc": 0.7379, "auc": 0.9356, "acc": 0.94,
+                      "recall": 0.8333, "precision": 0.7143,
+                      "confusion_matrix": [[42, 2], [1, 5]]},
+        "flagged": {"n": 42, "mcc": 0.3977, "auc": 0.6941, "acc": 0.7143,
+                    "recall": 0.5882, "precision": 0.6667,
+                    "confusion_matrix": [[20, 5], [7, 10]]},
+    }
+
+
+def test_cohort_table_labels_both_prediction_paths_distinctly():
+    table = panels.cohort_table(_metrics())
+    paths = list(table["Prediction path"])
+    assert any("MC Dropout" in p for p in paths)
+    assert any("standard inference" in p for p in paths)
+    assert len(set(paths)) == len(paths)
+
+
+def test_subset_table_reports_confident_and_flagged_counts():
+    table = panels.subset_table(_metrics())
+    assert list(table["n"]) == [92, 50, 42]
