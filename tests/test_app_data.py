@@ -214,3 +214,85 @@ def test_real_ig_data_has_an_entry_for_every_sample():
     df22 = data.top_probes_for_sample(22, 15)
     assert df22["probe_id"].str.startswith(("cg", "ch.")).all()
     assert any(pid.startswith("ch.") for pid in df22["probe_id"])
+
+
+# --- Calibration bands and cohort position -------------------------------
+
+def test_wilson_interval_matches_known_values():
+    """0/10 and 5/10 are standard textbook Wilson 95% intervals."""
+    lo, hi = data.wilson_interval(0, 10)
+    assert lo == pytest.approx(0.0, abs=1e-4)
+    assert hi == pytest.approx(0.2775, abs=1e-3)
+
+    lo, hi = data.wilson_interval(5, 10)
+    assert lo == pytest.approx(0.2366, abs=1e-3)
+    assert hi == pytest.approx(0.7634, abs=1e-3)
+
+
+def test_wilson_interval_brackets_the_point_estimate():
+    for k, n in ((3, 18), (13, 19), (19, 19)):
+        lo, hi = data.wilson_interval(k, n)
+        assert lo <= k / n <= hi
+
+
+def test_wilson_interval_widens_as_support_shrinks():
+    wide = data.wilson_interval(2, 3)
+    narrow = data.wilson_interval(60, 90)
+    assert (wide[1] - wide[0]) > (narrow[1] - narrow[0])
+
+
+def test_wilson_interval_stays_inside_zero_one():
+    for k, n in ((0, 5), (5, 5), (1, 92)):
+        lo, hi = data.wilson_interval(k, n)
+        assert 0.0 <= lo <= hi <= 1.0
+
+
+def test_probability_bands_cover_every_sample_exactly_once(result_path):
+    df = data.load_predictions(result_path)
+    bands = data.probability_bands(df, n_bins=2)
+    assert bands["n"].sum() == len(df)
+
+
+def test_probability_bands_are_roughly_equal_sized_on_real_data():
+    df = data.load_predictions()
+    bands = data.probability_bands(df, n_bins=5)
+    assert len(bands) == 5
+    assert bands["n"].sum() == 92
+    assert bands["n"].max() - bands["n"].min() <= 1
+
+
+def test_probability_bands_report_accuracy_with_an_interval():
+    bands = data.probability_bands(data.load_predictions(), n_bins=5)
+    for _, b in bands.iterrows():
+        assert b["n_correct"] <= b["n"]
+        assert b["accuracy"] == pytest.approx(b["n_correct"] / b["n"])
+        assert b["ci_lo"] <= b["accuracy"] <= b["ci_hi"]
+
+
+def test_band_for_sample_returns_the_band_containing_its_probability():
+    df = data.load_predictions()
+    row = data.get_sample(df, 22)
+    band = data.band_for_sample(df, 22, n_bins=5)
+    assert band["p_min"] <= row["prob_fvptc"] <= band["p_max"]
+    assert band["n"] >= 1
+
+
+def test_band_for_sample_puts_the_lowest_scoring_sample_in_the_lowest_band():
+    df = data.load_predictions()
+    lowest = int(df.loc[df.prob_fvptc.idxmin(), "sample_index"])
+    band = data.band_for_sample(df, lowest, n_bins=5)
+    assert band["band"] == 0
+
+
+def test_cohort_position_ranks_the_sample_among_all_92():
+    df = data.load_predictions()
+    pos = data.cohort_position(df, 22)
+    assert pos["n"] == 92
+    assert 1 <= pos["uncertainty_rank"] <= 92
+    assert 1 <= pos["prob_rank"] <= 92
+
+
+def test_cohort_position_ranks_the_least_uncertain_sample_first():
+    df = data.load_predictions()
+    calmest = int(df.loc[df.uncertainty.idxmin(), "sample_index"])
+    assert data.cohort_position(df, calmest)["uncertainty_rank"] == 1

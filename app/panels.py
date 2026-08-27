@@ -52,6 +52,25 @@ def confidence_line(row: pd.Series, threshold: float) -> str:
     )
 
 
+def calibration_line(band: pd.Series, position: dict) -> str:
+    """How often the held-out set was right at this confidence level.
+
+    The probability alone does not tell a viewer how much to trust the call --
+    on this cohort the model's highest fvPTC scores are its least reliable
+    band. This puts the sample's own score in that context.
+    """
+    return (
+        f"Of the **{int(band['n'])}** held-out samples scored in this range "
+        f"(P(fvPTC) {band['p_min']:.3f}\u2013{band['p_max']:.3f}), "
+        f"**{int(band['n_correct'])} were correct \u2014 {band['accuracy']:.0%}** "
+        f"(95% CI {band['ci_lo']:.0%}\u2013{band['ci_hi']:.0%}). "
+        f"This sample's uncertainty ranks **{position['uncertainty_rank']}** "
+        f"of {position['n']}.\n\n"
+        f"_Bands are computed on these same 92 samples, so this describes the "
+        f"held-out set rather than being an independent estimate._"
+    )
+
+
 def tier_note(tier: dict | None) -> str:
     """How well this sample's attribution converged."""
     if tier is None:

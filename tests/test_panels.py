@@ -150,3 +150,57 @@ def test_subset_table_ties_each_mcc_to_its_own_subset():
     assert by_subset["All held-out samples"] == pytest.approx(0.5591)
     assert by_subset["Confident"] == pytest.approx(0.7379)
     assert by_subset["Flagged for review"] == pytest.approx(0.3977)
+
+
+# --- Calibration line -----------------------------------------------------
+
+def _band(**overrides):
+    band = {"band": 4, "p_min": 0.686, "p_max": 0.951, "n": 19,
+            "n_correct": 13, "accuracy": 13 / 19, "ci_lo": 0.46, "ci_hi": 0.86}
+    band.update(overrides)
+    return pd.Series(band)
+
+
+def _position(**overrides):
+    pos = {"n": 92, "prob_rank": 88, "uncertainty_rank": 47}
+    pos.update(overrides)
+    return pos
+
+
+def test_calibration_line_reports_the_bands_hit_rate():
+    text = panels.calibration_line(_band(), _position())
+    assert "13" in text and "19" in text
+    assert "68%" in text
+
+
+def test_calibration_line_shows_the_confidence_interval():
+    text = panels.calibration_line(_band(), _position())
+    assert "46" in text and "86" in text
+
+
+def test_calibration_line_shows_the_probability_range_of_the_band():
+    text = panels.calibration_line(_band(), _position())
+    assert "0.686" in text and "0.951" in text
+
+
+def test_calibration_line_reports_uncertainty_rank_out_of_the_cohort():
+    text = panels.calibration_line(_band(), _position())
+    assert "47" in text and "92" in text
+
+
+def test_calibration_line_always_states_the_bands_are_not_independent():
+    """The bands are computed on the same 92 samples they describe.
+
+    Omitting this is the same circularity the whole-branch review flagged on
+    the uncertainty threshold, so it must never be optional.
+    """
+    text = panels.calibration_line(_band(), _position())
+    assert "same 92" in text
+
+
+def test_calibration_line_handles_a_perfect_band_without_claiming_certainty():
+    text = panels.calibration_line(
+        _band(n=19, n_correct=19, accuracy=1.0, ci_lo=0.88, ci_hi=1.0), _position()
+    )
+    assert "100%" in text
+    assert "88" in text  # the interval still has to be shown

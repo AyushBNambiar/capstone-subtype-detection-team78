@@ -61,9 +61,12 @@ def build_demo() -> gr.Blocks:
         def show(sample_index: int, k: int):
             row = data.get_sample(predictions, int(sample_index))
             top = data.top_probes_for_sample(int(sample_index), int(k))
+            band = data.band_for_sample(predictions, int(sample_index))
+            position = data.cohort_position(predictions, int(sample_index))
             return (
                 panels.prediction_card(row),
                 panels.confidence_line(row, threshold),
+                panels.calibration_line(band, position),
                 panels.ig_figure(top),
                 panels.tier_note(tiers.get(int(sample_index))),
             )
@@ -84,14 +87,14 @@ def build_demo() -> gr.Blocks:
                 with gr.Column(scale=2):
                     card = gr.Markdown()
                     confidence = gr.Markdown()
+                    calibration = gr.Markdown()
                     ig_plot = gr.Plot()
                     tier = gr.Markdown()
 
+            outputs = [card, confidence, calibration, ig_plot, tier]
             for control in (dropdown, top_k):
-                control.change(show, [dropdown, top_k],
-                               [card, confidence, ig_plot, tier])
-            demo.load(show, [dropdown, top_k],
-                      [card, confidence, ig_plot, tier])
+                control.change(show, [dropdown, top_k], outputs)
+            demo.load(show, [dropdown, top_k], outputs)
 
         with gr.Tab("Cohort"):
             gr.Markdown(

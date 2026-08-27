@@ -166,3 +166,72 @@ def top_probes_for_sample(
         "abs_ig": np.abs(values),
         "direction": np.where(values > 0, "toward fvPTC", "toward cvPTC"),
     })
+
+
+def wilson_interval(n_correct: int, n_total: int, z: float = 1.96) -> tuple[float, float]:
+    """95% Wilson score interval for a proportion.
+
+    Wilson rather than the normal approximation because the bands here hold
+    ~18 samples and can be all-correct, where the normal interval degenerates
+    to zero width. Computed inline to keep scipy out of the app's dependencies.
+    """
+    n = int(n_total)
+    if n == 0:
+        return (0.0, 1.0)
+    k = int(n_correct)
+    denom = n + z ** 2
+    centre = (k + z ** 2 / 2) / denom
+    half = (z / denom) * np.sqrt(k * (n - k) / n + z ** 2 / 4)
+    return (max(0.0, centre - half), min(1.0, centre + half))
+
+
+def probability_bands(df: pd.DataFrame, n_bins: int = 5) -> pd.DataFrame:
+    """Held-out accuracy per equal-count band of predicted probability.
+
+    Equal-count rather than round edges: fixed bands leave as few as 3 samples
+    in a bin, and "3 of 3 correct" overstates certainty exactly where a viewer
+    is most likely to over-read it.
+
+    These bands are computed on the same 92 samples they describe, so they are
+    descriptive of the held-out set, not an independent estimate.
+    """
+    work = df.copy()
+    work["band"] = pd.qcut(work["prob_fvptc"], n_bins, labels=False, duplicates="drop")
+
+    rows = []
+    for band, g in work.groupby("band"):
+        k, n = int(g["correct"].sum()), len(g)
+        lo, hi = wilson_interval(k, n)
+        rows.append({
+            "band": int(band),
+            "p_min": float(g["prob_fvptc"].min()),
+            "p_max": float(g["prob_fvptc"].max()),
+            "n": n,
+            "n_correct": k,
+            "accuracy": k / n,
+            "ci_lo": lo,
+            "ci_hi": hi,
+        })
+    return pd.DataFrame(rows)
+
+
+def band_for_sample(df: pd.DataFrame, sample_index: int, n_bins: int = 5) -> pd.Series:
+    """The probability band this sample falls in, with its held-out accuracy."""
+    work = df.copy()
+    work["band"] = pd.qcut(work["prob_fvptc"], n_bins, labels=False, duplicates="drop")
+    band = int(work.loc[work["sample_index"] == sample_index, "band"].iloc[0])
+    bands = probability_bands(df, n_bins=n_bins)
+    return bands[bands["band"] == band].iloc[0]
+
+
+def cohort_position(df: pd.DataFrame, sample_index: int) -> dict:
+    """Where this sample sits among all held-out samples.
+
+    Rank 1 = lowest predicted probability / least uncertain.
+    """
+    row = get_sample(df, sample_index)
+    return {
+        "n": len(df),
+        "prob_rank": int((df["prob_fvptc"] < row["prob_fvptc"]).sum()) + 1,
+        "uncertainty_rank": int((df["uncertainty"] < row["uncertainty"]).sum()) + 1,
+    }
