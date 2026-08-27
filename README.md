@@ -12,7 +12,7 @@ The cvPTC/fvPTC distinction affects prognosis and management, and fvPTC in parti
 
 Two design commitments follow from that, and they constrain most of the decisions in this repo:
 
-- **Explainability is a gate, not a demo.** Integrated Gradients for the methylation branch, Grad-CAM for the image branch. The image branch is not considered done until Grad-CAM has been run systematically (not on 2–3 cherry-picked tiles) and shown to attend to real morphology.
+- **Explainability is a gate, not a demo.** Integrated Gradients(IG) for the methylation branch, Grad-CAM for the image branch. The image branch is not considered done until Grad-CAM has been run systematically (not on 2–3 cherry-picked tiles) and shown to attend to real morphology.
 - **Confidence must be validated before it is reported.** Raw softmax is not confidence. The methylation branch's MC Dropout uncertainty was only accepted as a confidence signal after it was re-checked on the true held-out test set (see below).
 
 ---
