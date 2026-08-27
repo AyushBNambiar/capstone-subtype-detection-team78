@@ -8,6 +8,8 @@ from __future__ import annotations
 import pandas as pd
 import plotly.graph_objects as go
 
+from app import data
+
 #: Shown in place of the sample panel when the source data is absent.
 MISSING_DATA_BANNER = (
     "### Demo data not found\n\n"
@@ -57,7 +59,9 @@ def tier_note(tier: dict | None) -> str:
     return (
         f"_IG convergence: **{tier['tier']}** tier, "
         f"completeness rel. error {tier['rel_err']:.4f} "
-        f"over {tier['n_points']} integration points._"
+        f"over {tier['n_points']} integration points. Computed on the "
+        f"deterministic (dropout-off) forward pass, not the MC Dropout mean "
+        f"shown above._"
     )
 
 
@@ -93,7 +97,7 @@ def ig_figure(df: pd.DataFrame) -> go.Figure:
 
 def confusion_figure(matrix: list[list[int]], title: str) -> go.Figure:
     """Confusion matrix heatmap, rows = true, cols = predicted."""
-    labels = ["cvPTC", "fvPTC"]
+    labels = [data.SUBTYPES[i] for i in sorted(data.SUBTYPES)]
     fig = go.Figure(go.Heatmap(
         z=matrix,
         x=[f"pred {l}" for l in labels],
@@ -130,7 +134,7 @@ def cohort_table(metrics: dict) -> pd.DataFrame:
             "fvPTC precision": round(mc["precision"], 4),
         },
         {
-            "Prediction path": "standard inference (dropout off) — reported headline",
+            "Prediction path": "standard inference (dropout off) — as reported in the README",
             "MCC": round(standard["mcc"], 4),
             "AUC": round(standard["auc"], 4),
             "Accuracy": round(standard["accuracy"], 4),

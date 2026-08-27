@@ -188,7 +188,7 @@ def test_top_probes_keeps_the_sign_and_labels_direction(ig_dir):
 
 def test_top_probes_caps_k_at_the_number_of_attributed_positions(ig_dir):
     df = data.top_probes_for_sample(7, 50, ig_dir)
-    assert len(df) <= 6
+    assert len(df) == 6
 
 
 def test_load_escalation_tiers_is_keyed_by_sample_index(ig_dir):
@@ -205,5 +205,12 @@ def test_real_ig_data_has_an_entry_for_every_sample():
 
     df = data.top_probes_for_sample(0, 10)
     assert len(df) == 10
-    assert df["probe_id"].str.startswith("cg").all()
+    assert df["probe_id"].str.startswith(("cg", "ch.")).all()
     assert (df["abs_ig"].diff().dropna() <= 0).all()
+
+    # Sample 22's top-15 includes legitimate Illumina non-CpG probes
+    # (ch.3.1226245F, ch.6.115952F), so the prefix check above must accept
+    # both real prefixes rather than assuming every probe starts with "cg".
+    df22 = data.top_probes_for_sample(22, 15)
+    assert df22["probe_id"].str.startswith(("cg", "ch.")).all()
+    assert any(pid.startswith("ch.") for pid in df22["probe_id"])

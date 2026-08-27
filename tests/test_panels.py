@@ -62,7 +62,9 @@ def test_tier_note_reports_tier_and_error():
 
 
 def test_tier_note_handles_a_missing_entry():
-    assert panels.tier_note(None) != ""
+    text = panels.tier_note(None)
+    assert "unavailable" in text
+    assert "tier" in text.lower()
 
 
 def test_ig_figure_plots_one_bar_per_probe():
@@ -125,6 +127,26 @@ def test_cohort_table_labels_both_prediction_paths_distinctly():
     assert len(set(paths)) == len(paths)
 
 
+def test_cohort_table_ties_each_mcc_to_the_right_prediction_path():
+    """A swap of mc/standard inside cohort_table must fail this test."""
+    table = panels.cohort_table(_metrics())
+    by_path = dict(zip(table["Prediction path"], table["MCC"]))
+    mc_row = next(mcc for path, mcc in by_path.items() if "MC Dropout" in path)
+    standard_row = next(
+        mcc for path, mcc in by_path.items() if "standard inference" in path
+    )
+    assert mc_row == pytest.approx(0.5591)
+    assert standard_row == pytest.approx(0.5831)
+
+
 def test_subset_table_reports_confident_and_flagged_counts():
     table = panels.subset_table(_metrics())
     assert list(table["n"]) == [92, 50, 42]
+
+
+def test_subset_table_ties_each_mcc_to_its_own_subset():
+    table = panels.subset_table(_metrics())
+    by_subset = dict(zip(table["Subset"], table["MCC"]))
+    assert by_subset["All held-out samples"] == pytest.approx(0.5591)
+    assert by_subset["Confident"] == pytest.approx(0.7379)
+    assert by_subset["Flagged for review"] == pytest.approx(0.3977)

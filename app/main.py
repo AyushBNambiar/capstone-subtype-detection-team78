@@ -13,7 +13,7 @@ from app import data, panels
 HEADER = """
 # Thyroid PTC subtype — methylation branch
 
-`485,577 probes → frozen pan-cancer 1D-CNN → PCA(50) → Dense(16) → softmax`
+`394,337 probes, zero-padded to 485,577 → frozen pan-cancer 1D-CNN → PCA(50) → Dense(16) → softmax`
 
 **Methylation branch only — the image branch model is still pending.**
 Predictions are precomputed on the 92-sample held-out test set and shown as
@@ -34,6 +34,11 @@ CAVEATS = """
   was computed in-sample on training data.
 - The image branch has no trained model, so no morphological evidence is
   shown and no fusion is performed.
+- The 0.1 uncertainty threshold used to split confident vs. flagged samples
+  is the mean uncertainty of these same 92 samples (see
+  `step14_mc_dropout_true_holdout.py:137`): the split rule was fixed in
+  advance, but the threshold value was derived from, and is evaluated on,
+  the same held-out set.
 """
 
 
@@ -90,8 +95,7 @@ def build_demo() -> gr.Blocks:
 
         with gr.Tab("Cohort"):
             gr.Markdown(
-                f"### Held-out test set — {metrics['n_test']} samples, "
-                "evaluated once"
+                f"### Held-out test set — {metrics['n_test']} samples"
             )
             gr.Dataframe(panels.cohort_table(metrics), interactive=False)
             gr.Markdown(
