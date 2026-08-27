@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -104,3 +105,64 @@ def cohort_metrics(result: dict) -> dict:
         "confident": result["confident_subset_metrics"],
         "flagged": result["flagged_subset_metrics"],
     }
+
+
+def load_probe_ids(ig_dir: Path | None = None) -> pd.Series:
+    """Map position in the 485,577-long attribution array to its cg####### ID.
+
+    probe_ranking_by_mean_abs_ig.csv is sorted by mean|IG|, not by position,
+    and holds only the 394,337 real probes -- the zero-padded positions are
+    absent by design. Reindexing on probe_index makes lookups positional.
+    """
+    ig_dir = Path(ig_dir) if ig_dir is not None else IG_DIR
+    ranking = pd.read_csv(
+        ig_dir / "probe_ranking_by_mean_abs_ig.csv",
+        usecols=["probe_index", "probe_id"],
+    )
+    return ranking.set_index("probe_index")["probe_id"]
+
+
+def load_ig_array(sample_index: int, ig_dir: Path | None = None) -> np.ndarray:
+    """One sample's signed Integrated Gradients attribution.
+
+    Attribution is with respect to class 1 (fvPTC): positive pushes toward
+    fvPTC, negative toward cvPTC.
+    """
+    ig_dir = Path(ig_dir) if ig_dir is not None else IG_DIR
+    return np.load(ig_dir / f"ig_sample{int(sample_index)}.npy")
+
+
+def load_escalation_tiers(ig_dir: Path | None = None) -> dict[int, dict]:
+    """Per-sample IG convergence tier, keyed by sample index.
+
+    Surfacing tier and rel_err keeps attribution reliability visible rather
+    than implied.
+    """
+    ig_dir = Path(ig_dir) if ig_dir is not None else IG_DIR
+    with open(ig_dir / "escalation_ladder_results_full92.json") as f:
+        entries = json.load(f)
+    return {int(e["idx"]): e for e in entries}
+
+
+def top_probes_for_sample(
+    sample_index: int, k: int, ig_dir: Path | None = None
+) -> pd.DataFrame:
+    """The k probes with the largest |IG| for one sample, most important first.
+
+    Zero-padded positions carry exactly 0.0 attribution, so they sort last and
+    only appear if k exceeds the number of real probes.
+    """
+    ig = load_ig_array(sample_index, ig_dir)
+    probe_ids = load_probe_ids(ig_dir)
+
+    k = min(int(k), ig.shape[0])
+    order = np.argsort(-np.abs(ig), kind="stable")[:k]
+    values = ig[order]
+
+    return pd.DataFrame({
+        "probe_index": order,
+        "probe_id": probe_ids.reindex(order).values,
+        "ig_value": values,
+        "abs_ig": np.abs(values),
+        "direction": np.where(values > 0, "toward fvPTC", "toward cvPTC"),
+    })

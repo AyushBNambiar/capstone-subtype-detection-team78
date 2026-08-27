@@ -1,5 +1,6 @@
 import json
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -129,3 +130,80 @@ def test_real_repo_data_loads_with_all_92_samples():
     assert set(df["true_label"]) == {0, 1}
     assert int((df["true_label"] == 1).sum()) == 23
     assert int((df["true_label"] == 0).sum()) == 69
+
+
+@pytest.fixture
+def ig_dir(tmp_path):
+    """A miniature ig_full_92 directory.
+
+    Six positions, of which four are 'real' probes -- enough to check
+    ordering by absolute value, sign handling, and the probe-id mapping.
+    """
+    d = tmp_path / "ig"
+    d.mkdir()
+
+    ig = np.array([0.0, -0.5, 0.1, 0.9, 0.0, -0.3], dtype=np.float32)
+    np.save(d / "ig_sample7.npy", ig)
+
+    pd.DataFrame({
+        "probe_index": [3, 1, 5, 2],
+        "probe_id": ["cg000003", "cg000001", "cg000005", "cg000002"],
+        "mean_abs_ig": [0.9, 0.5, 0.3, 0.1],
+        "is_real_probe": [True, True, True, True],
+    }).to_csv(d / "probe_ranking_by_mean_abs_ig.csv", index=False)
+
+    (d / "escalation_ladder_results_full92.json").write_text(json.dumps([
+        {"idx": 7, "tier": "doubled", "rel_err": 0.0421, "n_points": 101},
+        {"idx": 8, "tier": "standard", "rel_err": 0.0170, "n_points": 51},
+    ]))
+    return d
+
+
+def test_load_probe_ids_maps_index_to_cg_id(ig_dir):
+    ids = data.load_probe_ids(ig_dir)
+    assert ids.loc[3] == "cg000003"
+    assert ids.loc[5] == "cg000005"
+
+
+def test_load_ig_array_reads_the_right_sample(ig_dir):
+    ig = data.load_ig_array(7, ig_dir)
+    assert ig.shape == (6,)
+    assert ig[3] == pytest.approx(0.9)
+
+
+def test_top_probes_returns_k_rows_ordered_by_absolute_attribution(ig_dir):
+    df = data.top_probes_for_sample(7, 3, ig_dir)
+    assert len(df) == 3
+    assert list(df["probe_id"]) == ["cg000003", "cg000001", "cg000005"]
+    assert list(df["abs_ig"]) == pytest.approx([0.9, 0.5, 0.3])
+
+
+def test_top_probes_keeps_the_sign_and_labels_direction(ig_dir):
+    df = data.top_probes_for_sample(7, 3, ig_dir)
+    assert list(df["ig_value"]) == pytest.approx([0.9, -0.5, -0.3])
+    assert list(df["direction"]) == [
+        "toward fvPTC", "toward cvPTC", "toward cvPTC",
+    ]
+
+
+def test_top_probes_caps_k_at_the_number_of_attributed_positions(ig_dir):
+    df = data.top_probes_for_sample(7, 50, ig_dir)
+    assert len(df) <= 6
+
+
+def test_load_escalation_tiers_is_keyed_by_sample_index(ig_dir):
+    tiers = data.load_escalation_tiers(ig_dir)
+    assert tiers[7]["tier"] == "doubled"
+    assert tiers[7]["rel_err"] == pytest.approx(0.0421)
+
+
+def test_real_ig_data_has_an_entry_for_every_sample():
+    """Guards the committed IG directory, not just the fixture."""
+    tiers = data.load_escalation_tiers()
+    assert len(tiers) == 92
+    assert set(tiers) == set(range(92))
+
+    df = data.top_probes_for_sample(0, 10)
+    assert len(df) == 10
+    assert df["probe_id"].str.startswith("cg").all()
+    assert (df["abs_ig"].diff().dropna() <= 0).all()
