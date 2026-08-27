@@ -160,6 +160,23 @@ A **fourth bug** was found during scaling checks: full-res tissue re-verificatio
 
 Train 107 (53 cv / 54 fv), test 27 (12 cv / 15 fv). The 27 test cases are exactly the `PairedDemoSet` overlap, which landed at 20.1% of cases on its own — so **the test set is determined by which patients happened to have both records**, with no slack left to correct site/class skew.
 
+### Pre-registered baseline (before any CNN is trained)
+
+[`docs/image_branch_preregistration.md`](docs/image_branch_preregistration.md) — written before any 2D CNN has been trained, so the numbers can't be adjusted post-hoc. A site-only classifier (no pixels, just the TCGA TSS barcode) already scores **0.815** test / **0.858** cohort accuracy, driven by three independent site proxies (class-site collapse, line-artifact rate, tile yield). Any case-level CNN result at or below ~0.82 is uninterpretable. Required gates before a positive result is reported: a DJ-only split re-evaluation (the only genuinely mixed-class site) plus negative controls.
+
+---
+
+## Demo
+
+A Gradio app (`app/`) walks through the methylation branch's predictions on the 92-sample held-out set: verdict, MC Dropout confidence, per-sample IG attribution, escalation tier, and held-out calibration context (how often the held-out set was right at that confidence level, using equal-count probability bands with Wilson intervals). No `code/.env`, checkpoints, or TensorFlow needed — every input is already committed.
+
+```bash
+python3 -m pip install -r app/requirements.txt
+python3 -m app.main        # run from the repository root
+```
+
+The image branch has no trained model yet, so the demo covers one branch only and performs no fusion. Per-sample probabilities shown are MC Dropout (MCC 0.5591) — distinct from the README's headline MCC 0.5831, which is standard inference with dropout off; the Cohort tab labels both separately. Details and test instructions: [`app/README.md`](app/README.md).
+
 ---
 
 ## Repository layout
@@ -167,6 +184,10 @@ Train 107 (53 cv / 54 fv), test 27 (12 cv / 15 fv). The 27 test cases are exactl
 Only code, docs and small metadata are tracked. Bulk data, tiles, tensors and checkpoints are gitignored.
 
 ```
+├── app/                     Gradio demo — see app/README.md
+│   ├── main.py               app entrypoint
+│   ├── data.py                loads predictions, IG attributions, calibration bands
+│   └── panels.py              result card, stat tiles, charts
 ├── code/
 │   ├── config.py                 loads paths from .env (not committed)
 │   ├── preprocessing/            ThyroidDataset.ipynb — builds training tensors
@@ -250,7 +271,9 @@ These come from repeated experience on this project, not from style preference:
 - SHAP has no trustworthy result and needs retargeting at the locked-in pipeline
 - `TCGA-FY-A4B0` relabel still unapplied to training tensors
 - Only 27 of 92 `PairedDemoSet` patients have a downloaded slide ([`docs/follow_up_items.txt`](docs/follow_up_items.txt))
+- 2D CNN not yet trained; must clear the pre-registered site-only baseline (0.815 test / 0.858 cohort) and the DJ-only split gate before a result means anything (see [`docs/image_branch_preregistration.md`](docs/image_branch_preregistration.md))
 - Not attempted: deeper backbone fine-tuning — deprioritized given the last-block collapse
+- Demo covers the methylation branch only — no image branch, no fusion yet
 - CpG probe annotation, results table, Docker/ONNX packaging
 
 ---
