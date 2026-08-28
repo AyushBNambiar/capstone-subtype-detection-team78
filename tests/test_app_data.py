@@ -296,3 +296,120 @@ def test_cohort_position_ranks_the_least_uncertain_sample_first():
     df = data.load_predictions()
     calmest = int(df.loc[df.uncertainty.idxmin(), "sample_index"])
     assert data.cohort_position(df, calmest)["uncertainty_rank"] == 1
+
+
+# -- Image branch ------------------------------------------------------
+
+
+def _write_image_fold_npz(results_dir, stage, fold, rows):
+    """rows: list of (case_id, y_true, y_pred, y_proba) tuples for one fold."""
+    case_ids = np.array([r[0] for r in rows])
+    y_true = np.array([r[1] for r in rows])
+    y_pred = np.array([r[2] for r in rows])
+    y_proba = np.array([r[3] for r in rows], dtype=np.float32)
+    np.savez(
+        results_dir / f"image_{stage}_fold{fold}_results.npz",
+        y_true=y_true, y_pred=y_pred, y_proba=y_proba, case_ids=case_ids,
+    )
+
+
+@pytest.fixture
+def image_results_dir(tmp_path):
+    summary = {"mcc_mean": 0.43, "mcc_std": 0.13, "auc_mean": 0.80, "auc_std": 0.08}
+    (tmp_path / "image_stage10_cv_summary.json").write_text(json.dumps(summary))
+
+    # Two cases, tile-level majority vote should recover both truths.
+    _write_image_fold_npz(tmp_path, "stage10", 0, [
+        ("TCGA-AA-0001", 0, 0, 0.1), ("TCGA-AA-0001", 0, 0, 0.2),
+        ("TCGA-AA-0001", 0, 1, 0.6),  # outvoted -> case predicted cvPTC
+    ])
+    _write_image_fold_npz(tmp_path, "stage10", 1, [
+        ("TCGA-BB-0002", 1, 1, 0.9), ("TCGA-BB-0002", 1, 1, 0.8),
+    ])
+    for fold in (2, 3, 4):
+        _write_image_fold_npz(tmp_path, "stage10", fold, [])
+    return tmp_path
+
+
+def test_load_image_cv_summary_returns_none_when_missing(tmp_path):
+    assert data.load_image_cv_summary("stage10", tmp_path) is None
+
+
+def test_load_image_cv_summary_reads_the_summary(image_results_dir):
+    summary = data.load_image_cv_summary("stage10", image_results_dir)
+    assert summary["mcc_mean"] == pytest.approx(0.43)
+
+
+def test_image_case_level_metrics_returns_none_when_a_fold_is_missing(tmp_path):
+    _write_image_fold_npz(tmp_path, "stage10", 0, [("TCGA-AA-0001", 0, 0, 0.1)])
+    # folds 1-4 absent
+    assert data.image_case_level_metrics("stage10", tmp_path) is None
+
+
+def test_image_case_level_metrics_aggregates_by_majority_vote(image_results_dir):
+    metrics = data.image_case_level_metrics("stage10", image_results_dir)
+    assert metrics["n_cases"] == 2
+    assert metrics["accuracy"] == pytest.approx(1.0)
+    assert metrics["cv_recall"] == pytest.approx(1.0)
+    assert metrics["fv_recall"] == pytest.approx(1.0)
+    assert metrics["confusion_matrix"] == [[1, 0], [0, 1]]
+
+
+def test_image_branch_metrics_skips_stages_with_no_artifacts(image_results_dir):
+    metrics = data.image_branch_metrics(image_results_dir)
+    assert set(metrics) == {"stage10"}
+    assert metrics["stage10"]["case_level"]["n_cases"] == 2
+
+
+def test_image_branch_metrics_empty_dir_returns_empty_dict(tmp_path):
+    assert data.image_branch_metrics(tmp_path) == {}
+
+
+def test_load_image_case_predictions_returns_none_when_a_fold_is_missing(tmp_path):
+    _write_image_fold_npz(tmp_path, "stage10", 0, [("TCGA-AA-0001", 0, 0, 0.1)])
+    assert data.load_image_case_predictions("stage10", tmp_path) is None
+
+
+def test_load_image_case_predictions_one_row_per_case(image_results_dir):
+    df = data.load_image_case_predictions("stage10", image_results_dir)
+    assert len(df) == 2
+    assert set(df["case_id"]) == {"TCGA-AA-0001", "TCGA-BB-0002"}
+
+
+def test_load_image_case_predictions_prob_is_vote_fraction_not_mean_proba(image_results_dir):
+    df = data.load_image_case_predictions("stage10", image_results_dir)
+    row = data.get_case(df, "TCGA-AA-0001")
+    # 2 tiles predicted cvPTC (0), 1 predicted fvPTC (1) -> vote fraction 1/3
+    assert row["prob_fvptc"] == pytest.approx(1 / 3)
+    assert row["pred_label"] == 0
+    assert row["pred_subtype"] == "cvPTC"
+    assert row["true_subtype"] == "cvPTC"
+    assert bool(row["correct"]) is True
+    assert row["n_tiles"] == 3
+    # 2 of 3 tiles agree with the case verdict (cvPTC)
+    assert row["tile_agreement"] == pytest.approx(2 / 3)
+
+
+def test_image_case_choices_hide_the_case_id_in_the_label(image_results_dir):
+    df = data.load_image_case_predictions("stage10", image_results_dir)
+    choices = data.image_case_choices(df)
+    assert choices[0][0] == "Case #0"
+    assert choices[0][1] in set(df["case_id"])
+    for label, _ in choices:
+        assert "TCGA" not in label
+
+
+def test_get_case_raises_for_unknown_case_id(image_results_dir):
+    df = data.load_image_case_predictions("stage10", image_results_dir)
+    with pytest.raises(KeyError):
+        data.get_case(df, "TCGA-ZZ-9999")
+
+
+def test_image_cohort_position_ranks_the_lowest_probability_case_first():
+    df = pd.DataFrame({
+        "case_id": ["A", "B", "C"],
+        "prob_fvptc": [0.1, 0.5, 0.9],
+    })
+    assert data.image_cohort_position(df, "A")["prob_rank"] == 1
+    assert data.image_cohort_position(df, "C")["prob_rank"] == 3
+    assert data.image_cohort_position(df, "A")["n"] == 3

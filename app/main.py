@@ -15,9 +15,10 @@ HEADER = """
 
 `394,337 probes, zero-padded to 485,577 → frozen pan-cancer 1D-CNN → PCA(50) → Dense(16) → softmax`
 
-**Methylation branch only — the image branch model is still pending.**
-Predictions are precomputed on the 92-sample held-out test set and shown as
-MC Dropout means over 50 stochastic passes.
+Methylation predictions are precomputed on the 92-sample held-out test set
+and shown as MC Dropout means over 50 stochastic passes. Image-branch CV
+results appear as a separate tab when their artifacts are present — no
+fusion is performed between the two branches.
 """
 
 CAVEATS = """
@@ -192,6 +193,75 @@ def build_demo() -> gr.Blocks:
                     metrics["confident"]["confusion_matrix"],
                     f"Confident subset (n={metrics['confident']['n']})"))
             gr.Markdown(CAVEATS)
+
+        image_metrics = data.image_branch_metrics()
+        image_stages = [
+            s for s in data.IMAGE_STAGES
+            if s in image_metrics and image_metrics[s]["case_level"] is not None
+        ]
+        if image_stages:
+            image_predictions = {
+                s: data.load_image_case_predictions(s) for s in image_stages
+            }
+            with gr.Tab("Image branch"):
+                with gr.Tab("Sample"):
+                    gr.Markdown(
+                        "Out-of-fold predictions from the confound-controlled "
+                        "5-fold CV (EM-site and PairedDemoSet excluded from "
+                        "train and val). Each case sits in exactly one fold's "
+                        "validation split, so this is a genuine held-out call, "
+                        "not in-sample."
+                    )
+                    with gr.Row():
+                        with gr.Column(scale=1):
+                            stage_choice = gr.Radio(
+                                choices=[(data.IMAGE_STAGES[s], s) for s in image_stages],
+                                value=image_stages[-1],
+                                label="CV stage",
+                            )
+                            case_dropdown = gr.Dropdown(
+                                choices=data.image_case_choices(image_predictions[image_stages[-1]]),
+                                value=image_predictions[image_stages[-1]]["case_id"].iloc[0],
+                                label="Held-out case",
+                            )
+                        with gr.Column(scale=2):
+                            img_card = gr.HTML()
+                            img_tiles = gr.HTML()
+                            img_confidence = gr.Markdown()
+                            img_calibration = gr.Markdown()
+
+                    def show_image(stage: str, case_id: str):
+                        df = image_predictions[stage]
+                        row = data.get_case(df, case_id)
+                        band = data.image_band_for_case(df, case_id)
+                        position = data.image_cohort_position(df, case_id)
+                        return (
+                            panels.image_prediction_card(row),
+                            panels.image_stat_tiles(row, band),
+                            panels.image_confidence_line(row),
+                            panels.image_calibration_line(band, position),
+                        )
+
+                    def switch_stage(stage: str):
+                        df = image_predictions[stage]
+                        choices = data.image_case_choices(df)
+                        return gr.Dropdown(choices=choices, value=df["case_id"].iloc[0])
+
+                    img_outputs = [img_card, img_tiles, img_confidence, img_calibration]
+                    stage_choice.change(switch_stage, [stage_choice], [case_dropdown]).then(
+                        show_image, [stage_choice, case_dropdown], img_outputs
+                    )
+                    case_dropdown.change(show_image, [stage_choice, case_dropdown], img_outputs)
+                    demo.load(show_image, [stage_choice, case_dropdown], img_outputs)
+
+                with gr.Tab("Cohort"):
+                    gr.Dataframe(panels.image_branch_table(image_metrics), interactive=False)
+                    with gr.Row():
+                        for stage in image_stages:
+                            gr.Plot(panels.confusion_figure(
+                                image_metrics[stage]["case_level"]["confusion_matrix"],
+                                f"{data.IMAGE_STAGES[stage]} — case-level (n={image_metrics[stage]['case_level']['n_cases']})"))
+                    gr.Markdown(panels.image_branch_note(image_metrics))
 
     return demo
 

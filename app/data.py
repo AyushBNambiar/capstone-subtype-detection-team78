@@ -17,9 +17,19 @@ import pandas as pd
 REPO_ROOT = Path(__file__).resolve().parents[1]
 IG_DIR = REPO_ROOT / "Dataset" / "Datasets" / "ig_full_92"
 RESULT_JSON = REPO_ROOT / "code" / "thyroid" / "mc_dropout_true_holdout_result.json"
+IMAGE_RESULTS_DIR = REPO_ROOT / "Dataset" / "Results"
 
 #: 'follicolar' in the source tensors: 0 = classical variant, 1 = follicular variant.
 SUBTYPES = {0: "cvPTC", 1: "fvPTC"}
+
+#: Image-branch CV stages this app knows how to surface. Keyed by the script
+#: prefix that produced the artifacts (image_stage4_data_loader.LABEL_TO_IDX
+#: matches SUBTYPES above: 0 = cvPTC, 1 = fvPTC).
+IMAGE_STAGES = {
+    "stage10": "Stage 1 — frozen backbone",
+    "stage13": "Stage 2 — fine-tuned",
+}
+IMAGE_N_FOLDS = 5
 
 
 def load_results(path: Path | None = None) -> dict | None:
@@ -222,6 +232,169 @@ def band_for_sample(df: pd.DataFrame, sample_index: int, n_bins: int = 5) -> pd.
     band = int(work.loc[work["sample_index"] == sample_index, "band"].iloc[0])
     bands = probability_bands(df, n_bins=n_bins)
     return bands[bands["band"] == band].iloc[0]
+
+
+def load_image_cv_summary(stage: str, results_dir: Path | None = None) -> dict | None:
+    """Tile-pooled mean/std MCC/AUC/recall for one image-branch CV stage.
+
+    Reads {stage}_cv_summary.json (e.g. image_stage10_cv_summary.json), or
+    None if it is not there -- same missing-data contract as load_results.
+    """
+    results_dir = Path(results_dir) if results_dir is not None else IMAGE_RESULTS_DIR
+    path = results_dir / f"image_{stage}_cv_summary.json"
+    if not path.exists():
+        return None
+    with open(path) as f:
+        return json.load(f)
+
+
+def _read_image_fold_npz(stage: str, results_dir: Path) -> dict[str, dict] | None:
+    """Per-case raw tile predictions for one CV stage, aggregated across folds.
+
+    Returns {case_id: {"true_label": int, "votes": [0/1, ...], "probas": [float, ...]}},
+    or None if any fold's .npz is missing (partial data is not shown as if complete).
+    """
+    cases: dict[str, dict] = {}
+    for fold in range(IMAGE_N_FOLDS):
+        path = results_dir / f"image_{stage}_fold{fold}_results.npz"
+        if not path.exists():
+            return None
+        with np.load(path, allow_pickle=True) as d:
+            for true_label, pred_label, proba, case_id in zip(
+                d["y_true"], d["y_pred"], d["y_proba"], d["case_ids"]
+            ):
+                case_id = str(case_id)
+                entry = cases.setdefault(
+                    case_id, {"true_label": int(true_label), "votes": [], "probas": []}
+                )
+                entry["votes"].append(int(pred_label))
+                entry["probas"].append(float(proba))
+    return cases
+
+
+def image_case_level_metrics(stage: str, results_dir: Path | None = None) -> dict | None:
+    """Case-level accuracy for one image-branch CV stage, from real per-tile
+    predictions -- not hardcoded.
+
+    Aggregates image_{stage}_fold{N}_results.npz across all folds by
+    majority vote per case (fraction of that case's evaluated tiles
+    predicted fvPTC, thresholded at 0.5), matching the method documented in
+    code/thyroid/ImageBranch*CV_Results.ipynb. Returns None if any fold's
+    .npz is missing, so the UI can say so rather than show a partial number.
+    """
+    results_dir = Path(results_dir) if results_dir is not None else IMAGE_RESULTS_DIR
+    cases = _read_image_fold_npz(stage, results_dir)
+    if cases is None:
+        return None
+
+    case_ids = sorted(cases)
+    y_true = np.array([cases[c]["true_label"] for c in case_ids])
+    y_pred = np.array([1 if np.mean(cases[c]["votes"]) >= 0.5 else 0 for c in case_ids])
+
+    confusion = [[0, 0], [0, 0]]
+    for t, p in zip(y_true, y_pred):
+        confusion[t][p] += 1
+
+    cv_recall = confusion[0][0] / max(1, confusion[0][0] + confusion[0][1])
+    fv_recall = confusion[1][1] / max(1, confusion[1][0] + confusion[1][1])
+    return {
+        "n_cases": len(case_ids),
+        "accuracy": float((y_true == y_pred).mean()),
+        "cv_recall": float(cv_recall),
+        "fv_recall": float(fv_recall),
+        "confusion_matrix": confusion,
+    }
+
+
+def load_image_case_predictions(stage: str, results_dir: Path | None = None) -> pd.DataFrame | None:
+    """Per-case prediction table for one image-branch CV stage.
+
+    One row per out-of-fold case (each case sits in exactly one fold's
+    validation split, so this is a genuine held-out prediction, not
+    in-sample). `prob_fvptc` is the fraction of that case's evaluated tiles
+    predicted fvPTC -- the same quantity the case-level accuracy headline
+    thresholds at 0.5 -- not the mean tile probability, which is a
+    different aggregation. `tile_mean_proba` is kept alongside for
+    reference. Returns None if any fold's .npz is missing.
+    """
+    results_dir = Path(results_dir) if results_dir is not None else IMAGE_RESULTS_DIR
+    cases = _read_image_fold_npz(stage, results_dir)
+    if cases is None:
+        return None
+
+    rows = []
+    for case_id in sorted(cases):
+        entry = cases[case_id]
+        votes = np.array(entry["votes"])
+        probas = np.array(entry["probas"])
+        prob_fvptc = float(votes.mean())
+        pred_label = 1 if prob_fvptc >= 0.5 else 0
+        true_label = entry["true_label"]
+        rows.append({
+            "case_id": case_id,
+            "true_label": true_label,
+            "true_subtype": SUBTYPES[true_label],
+            "pred_label": pred_label,
+            "pred_subtype": SUBTYPES[pred_label],
+            "prob_fvptc": prob_fvptc,
+            "tile_mean_proba": float(probas.mean()),
+            "n_tiles": int(len(votes)),
+            "tile_agreement": float((votes == pred_label).mean()),
+            "correct": pred_label == true_label,
+        })
+    return pd.DataFrame(rows)
+
+
+def image_case_choices(df: pd.DataFrame) -> list[tuple[str, str]]:
+    """Dropdown entries, deliberately carrying no label -- same convention
+    as sample_choices for the methylation branch."""
+    return [(f"Case #{i}", cid) for i, cid in enumerate(df["case_id"])]
+
+
+def get_case(df: pd.DataFrame, case_id: str) -> pd.Series:
+    """One row by case_id. Raises KeyError if absent."""
+    match = df[df["case_id"] == case_id]
+    if match.empty:
+        raise KeyError(f"no case {case_id!r}")
+    return match.iloc[0]
+
+
+def image_band_for_case(df: pd.DataFrame, case_id: str, n_bins: int = 5) -> pd.Series:
+    """The probability band this case falls in, with its held-out accuracy.
+
+    Same equal-count/Wilson-interval machinery as the methylation branch's
+    band_for_sample, keyed by case_id instead of sample_index.
+    """
+    work = df.copy()
+    work["band"] = pd.qcut(work["prob_fvptc"], n_bins, labels=False, duplicates="drop")
+    band = int(work.loc[work["case_id"] == case_id, "band"].iloc[0])
+    bands = probability_bands(df, n_bins=n_bins)
+    return bands[bands["band"] == band].iloc[0]
+
+
+def image_cohort_position(df: pd.DataFrame, case_id: str) -> dict:
+    """Where this case sits among all out-of-fold cases for this stage."""
+    row = get_case(df, case_id)
+    return {
+        "n": len(df),
+        "prob_rank": int((df["prob_fvptc"] < row["prob_fvptc"]).sum()) + 1,
+    }
+
+
+def image_branch_metrics(results_dir: Path | None = None) -> dict:
+    """All image-branch CV stages this build has data for, keyed by stage id.
+
+    A stage with no artifacts on disk is simply absent from the returned
+    dict -- callers check membership rather than getting a None mid-dict.
+    """
+    out = {}
+    for stage in IMAGE_STAGES:
+        summary = load_image_cv_summary(stage, results_dir)
+        case_level = image_case_level_metrics(stage, results_dir)
+        if summary is None and case_level is None:
+            continue
+        out[stage] = {"label": IMAGE_STAGES[stage], "tile_pooled": summary, "case_level": case_level}
+    return out
 
 
 def cohort_position(df: pd.DataFrame, sample_index: int) -> dict:

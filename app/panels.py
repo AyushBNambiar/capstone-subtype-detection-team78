@@ -209,6 +209,153 @@ def confusion_figure(matrix: list[list[int]], title: str) -> go.Figure:
     return fig
 
 
+def image_prediction_card(row: pd.Series) -> str:
+    """Case-level verdict card -- same layout as prediction_card, but
+    P(fvPTC) is the fraction of that case's tiles voting fvPTC, not a
+    single softmax output.
+    """
+    ok = bool(row["correct"])
+    chip_bg, chip_fg = (_GOOD, "#ffffff") if ok else (_BAD, "#ffffff")
+    verdict = "✓ correct" if ok else "✗ incorrect"
+    pct = float(row["prob_fvptc"])
+
+    return f"""
+<div class="pd-card">
+  <div class="pd-head">
+    <span class="pd-eyebrow">Case #{int(row.name)}</span>
+    <span class="pd-chip" style="background:{chip_bg};color:{chip_fg}">{verdict}</span>
+  </div>
+  <div class="pd-hero">{row['pred_subtype']}</div>
+  <div class="pd-sub">predicted &middot; true subtype <b>{row['true_subtype']}</b></div>
+  <div class="pd-barwrap" title="P(fvPTC) = {pct:.1%}">
+    <div class="pd-bar" style="width:{pct*100:.1f}%"></div>
+  </div>
+  <div class="pd-scale"><span>P(fvPTC) 0</span><span>{pct:.1%}</span><span>1</span></div>
+</div>
+"""
+
+
+def image_stat_tiles(row: pd.Series, band: pd.Series) -> str:
+    """Three hero numbers for one case: P(fvPTC), tile count, tile agreement.
+
+    No confident/flagged split is shown here -- unlike MC Dropout
+    uncertainty, tile agreement has not been validated as a confidence
+    signal, so it is reported as a raw number, not framed as one.
+    """
+    return f"""
+<div class="pd-tiles">
+  <div class="pd-tile">
+    <div class="pd-tile-k">P(fvPTC)</div>
+    <div class="pd-tile-v">{float(row['prob_fvptc']):.1%}</div>
+    <div class="pd-tile-n">fraction of tiles voting fvPTC</div>
+  </div>
+  <div class="pd-tile">
+    <div class="pd-tile-k">Tiles evaluated</div>
+    <div class="pd-tile-v">{int(row['n_tiles'])}</div>
+    <div class="pd-tile-n">{float(row['tile_agreement']):.0%} agree with the case verdict</div>
+  </div>
+  <div class="pd-tile">
+    <div class="pd-tile-k">Band hit-rate</div>
+    <div class="pd-tile-v">{float(band['accuracy']):.0%}</div>
+    <div class="pd-tile-n">{int(band['n_correct'])} of {int(band['n'])} similarly scored</div>
+  </div>
+</div>
+"""
+
+
+def image_confidence_line(row: pd.Series) -> str:
+    """Tile agreement, reported as a raw number -- not a validated confidence
+    signal (unlike the methylation branch's MC Dropout uncertainty)."""
+    return (
+        f"**{float(row['tile_agreement']):.0%}** of this case's "
+        f"**{int(row['n_tiles'])}** evaluated tiles agree with the case-level "
+        f"verdict. This is a descriptive number, not a validated confidence "
+        f"signal -- it has not been checked the way MC Dropout was for the "
+        f"methylation branch."
+    )
+
+
+def image_calibration_line(band: pd.Series, position: dict) -> str:
+    """How often held-out cases at this predicted-probability level were right."""
+    return (
+        f"Of the **{int(band['n'])}** out-of-fold cases scored in this range "
+        f"(P(fvPTC) {band['p_min']:.3f}–{band['p_max']:.3f}), "
+        f"**{int(band['n_correct'])} were correct — {band['accuracy']:.0%}** "
+        f"(95% CI {band['ci_lo']:.0%}–{band['ci_hi']:.0%}). "
+        f"This case ranks **{position['prob_rank']}** of {position['n']} by "
+        f"predicted P(fvPTC).\n\n"
+        f"_Bands are computed on these same {position['n']} cases (a single "
+        f"confound-controlled 5-fold CV), so this describes that cohort "
+        f"rather than being an independent estimate._"
+    )
+
+
+#: The number every image-branch result must beat before it demonstrates
+#: anything beyond reading the TCGA tissue-source-site barcode. See
+#: docs/image_branch_preregistration.md -- computed on the original
+#: (EM-included) split, before the confound-controlled CV existed.
+IMAGE_SITE_ONLY_GATE = 0.815
+
+
+def image_branch_table(image_metrics: dict) -> pd.DataFrame:
+    """One row per image-branch CV stage: tile-pooled CV vs. case-level.
+
+    Case-level accuracy is the honest diagnostic-unit number (a case's
+    tiles are not independent draws); tile-pooled MCC/AUC is shown
+    alongside because it is what the CV harness optimized against.
+    """
+    rows = []
+    for stage in image_metrics.values():
+        tile = stage["tile_pooled"]
+        case = stage["case_level"]
+        rows.append({
+            "Stage": stage["label"],
+            "Case-level accuracy": round(case["accuracy"], 4) if case else None,
+            "n cases": case["n_cases"] if case else None,
+            "cvPTC recall": round(case["cv_recall"], 4) if case else None,
+            "fvPTC recall": round(case["fv_recall"], 4) if case else None,
+            "Tile-pooled MCC (mean±std)": (
+                f"{tile['mcc_mean']:.4f} ± {tile['mcc_std']:.4f}" if tile else None
+            ),
+            "Tile-pooled AUC (mean±std)": (
+                f"{tile['auc_mean']:.4f} ± {tile['auc_std']:.4f}" if tile else None
+            ),
+        })
+    return pd.DataFrame(rows)
+
+
+def image_branch_note(image_metrics: dict) -> str:
+    """Caveats for the image-branch tab -- what these numbers do and don't show."""
+    lines = [
+        f"### Image branch — flat 5-fold CV, EM-site and PairedDemoSet excluded from both train and val\n",
+        "Case-level accuracy is majority vote over each case's evaluated tiles "
+        "(tied bags count as fvPTC), matching "
+        "`code/thyroid/ImageBranch*CV_Results.ipynb`. Computed here directly "
+        "from the committed per-fold `.npz` predictions, not hardcoded.\n",
+    ]
+    for stage in image_metrics.values():
+        case = stage["case_level"]
+        if case is None:
+            continue
+        verdict = (
+            f"clears the site-only gate ({IMAGE_SITE_ONLY_GATE:.3f})"
+            if case["accuracy"] > IMAGE_SITE_ONLY_GATE
+            else f"at or below the site-only gate ({IMAGE_SITE_ONLY_GATE:.3f})"
+        )
+        lines.append(f"- **{stage['label']}**: {case['accuracy']:.1%} case-level — {verdict}.")
+    lines.append(
+        "\nThe site-only gate above was computed on the *original* split "
+        "(EM included); this CV already excludes EM, so it is a reference "
+        "point, not a like-for-like comparison. **Not yet done, so this is "
+        "not a final result:** the pre-registered DJ-only split re-evaluation, "
+        "the three negative controls (site-detector, morphology-destroyed, "
+        "within-site label shuffle), and the Grad-CAM validation gate "
+        "(see `docs/image_branch_preregistration.md`). No fusion with the "
+        "methylation branch is performed here."
+    )
+    return "\n".join(lines)
+
+
 def cohort_table(metrics: dict) -> pd.DataFrame:
     """Held-out metrics for both prediction paths.
 

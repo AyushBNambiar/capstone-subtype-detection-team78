@@ -258,3 +258,96 @@ def test_diverging_pair_is_the_validated_one():
     """
     assert panels.CV_COLOUR == "#3987e5"
     assert panels.FV_COLOUR == "#e66767"
+
+
+def _image_metrics():
+    return {
+        "stage10": {
+            "label": "Stage 1 — frozen backbone",
+            "tile_pooled": {"mcc_mean": 0.4285, "mcc_std": 0.132,
+                             "auc_mean": 0.7972, "auc_std": 0.0773},
+            "case_level": {"n_cases": 76, "accuracy": 0.80,
+                            "cv_recall": 0.887, "fv_recall": 0.652,
+                            "confusion_matrix": [[47, 6], [8, 15]]},
+        },
+        "stage13": {
+            "label": "Stage 2 — fine-tuned",
+            "tile_pooled": {"mcc_mean": 0.4285, "mcc_std": 0.132,
+                             "auc_mean": 0.7972, "auc_std": 0.0773},
+            "case_level": {"n_cases": 76, "accuracy": 0.868,
+                            "cv_recall": 0.925, "fv_recall": 0.739,
+                            "confusion_matrix": [[49, 4], [6, 17]]},
+        },
+    }
+
+
+def test_image_branch_table_has_one_row_per_stage():
+    table = panels.image_branch_table(_image_metrics())
+    assert len(table) == 2
+    assert list(table["Stage"]) == ["Stage 1 — frozen backbone", "Stage 2 — fine-tuned"]
+    assert table.loc[1, "Case-level accuracy"] == pytest.approx(0.868)
+
+
+def test_image_branch_table_handles_missing_case_level():
+    metrics = _image_metrics()
+    metrics["stage10"]["case_level"] = None
+    table = panels.image_branch_table(metrics)
+    assert pd.isna(table.loc[0, "Case-level accuracy"])
+
+
+def test_image_branch_note_flags_gate_crossing_correctly():
+    note = panels.image_branch_note(_image_metrics())
+    assert "Stage 1" in note and "at or below the site-only gate" in note
+    assert "Stage 2" in note and "clears the site-only gate" in note
+
+
+def test_image_branch_note_mentions_remaining_gates():
+    note = panels.image_branch_note(_image_metrics())
+    for phrase in ("DJ-only", "negative controls", "Grad-CAM", "fusion"):
+        assert phrase.lower() in note.lower()
+
+
+def _image_case_row(name=0, **overrides):
+    row = {
+        "case_id": "TCGA-AA-0001", "true_label": 0, "true_subtype": "cvPTC",
+        "pred_label": 0, "pred_subtype": "cvPTC", "prob_fvptc": 0.2,
+        "tile_mean_proba": 0.25, "n_tiles": 120, "tile_agreement": 0.8,
+        "correct": True,
+    }
+    row.update(overrides)
+    return pd.Series(row, name=name)
+
+
+def _image_band():
+    return pd.Series({
+        "band": 0, "p_min": 0.1, "p_max": 0.3, "n": 15, "n_correct": 12,
+        "accuracy": 0.8, "ci_lo": 0.55, "ci_hi": 0.93,
+    })
+
+
+def test_image_prediction_card_shows_case_number_and_verdict():
+    html = panels.image_prediction_card(_image_case_row(name=7))
+    assert "Case #7" in html
+    assert "correct" in html.lower()
+    assert "cvPTC" in html
+
+
+def test_image_prediction_card_marks_incorrect_predictions():
+    html = panels.image_prediction_card(_image_case_row(correct=False))
+    assert "incorrect" in html.lower()
+
+
+def test_image_stat_tiles_shows_tile_count_and_agreement():
+    html = panels.image_stat_tiles(_image_case_row(), _image_band())
+    assert "120" in html
+    assert "80%" in html
+
+
+def test_image_confidence_line_is_not_framed_as_validated():
+    line = panels.image_confidence_line(_image_case_row())
+    assert "not a validated confidence" in line.lower()
+
+
+def test_image_calibration_line_reports_band_stats():
+    line = panels.image_calibration_line(_image_band(), {"n": 76, "prob_rank": 10})
+    assert "15" in line and "80%" in line and "10" in line
