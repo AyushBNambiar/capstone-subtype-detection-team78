@@ -1,0 +1,8 @@
+{
+  "mcc": 0.19845376962712968,
+  "auc": 0.6430976430976431,
+  "recall": 0.6546840958605664,
+  "accuracy": 0.6075,
+  "n_tiles": 1600,
+  "note": "EM-included, confound-affected full-data baseline (stage 5)"
+}

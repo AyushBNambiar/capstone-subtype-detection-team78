@@ -16,7 +16,16 @@ __pycache__/
 .claude/
 
 # ===== Internal handover/working docs (not for public surface) =====
-docs/
+# docs/* (not a bare docs/) so the two narrow exceptions below can still be
+# un-ignored -- a directory-level "docs/" pattern stops git from ever
+# traversing inside it, which breaks negation.
+docs/*
+# Narrow, deliberate exceptions (not a reversal of the docs/ convention):
+# the frozen PairedDemoSet holdout list and the handover doc's permanent
+# structural rules (EM exclusion, 27-patient freeze) need to be visible to
+# any future session/teammate, not just working notes.
+!docs/paired_demo_holdout_final.csv
+!docs/HANDOVER_PROJECT_CONTEXT.md
 
 # ===== Bulk slide/tile data =====
 Dataset/TCGA_THCA_Slides/
