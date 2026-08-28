@@ -1,0 +1,37 @@
+{
+  "description": "Final ONE-SHOT held-out test evaluation, locked config, 92-sample test set",
+  "locked_config": {
+    "pca_dim": 50,
+    "hidden_dim": 16,
+    "l2": 0.01,
+    "dropout": 0.3,
+    "lr": 0.001
+  },
+  "mcc": 0.5831296952211336,
+  "auc": 0.8097038437303087,
+  "accuracy": 0.8478260869565217,
+  "fvptc_recall": 0.6521739130434783,
+  "fvptc_precision": 0.7142857142857143,
+  "confusion_matrix": [
+    [
+      63,
+      6
+    ],
+    [
+      8,
+      15
+    ]
+  ],
+  "n_test_samples": 92,
+  "recorded_reference_2026_08_11": {
+    "mcc": 0.5831,
+    "auc": 0.8097,
+    "accuracy": 0.8478
+  },
+  "matches_recorded_reference": {
+    "mcc": true,
+    "auc": true,
+    "accuracy": true
+  },
+  "run_timestamp": "2026-08-28 17:13:34"
+}

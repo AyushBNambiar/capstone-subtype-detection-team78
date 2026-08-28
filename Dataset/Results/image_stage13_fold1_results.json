@@ -1,0 +1,21 @@
+{
+  "fold": 1,
+  "stage": "stage2_finetune",
+  "mcc": 0.430502373946624,
+  "auc": 0.8262373434425837,
+  "recall": 0.4703296703296703,
+  "accuracy": 0.785,
+  "n_eval_tiles": 1600,
+  "n_train_tiles": 188864,
+  "n_val_tiles": 50104,
+  "class_weight": {
+    "0": 0.7993499018080856,
+    "1": 1.3351430833616107
+  },
+  "head_lr": 0.001,
+  "backbone_lr": 0.0001,
+  "unfrozen_layers": 75,
+  "epochs_run": 4,
+  "train_time_s": 548.8920311927795,
+  "stage1_comparison": null
+}

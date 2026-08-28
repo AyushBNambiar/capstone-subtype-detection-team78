@@ -1,0 +1,212 @@
+[
+  {
+    "rank": 1,
+    "probe": "cg18547371",
+    "mean_abs_ig": 0.010131928,
+    "gene": "SSBP4;SSBP4",
+    "region": "Body;Body"
+  },
+  {
+    "rank": 2,
+    "probe": "cg14973055",
+    "mean_abs_ig": 0.009701028,
+    "gene": "DNAI2",
+    "region": "Body"
+  },
+  {
+    "rank": 3,
+    "probe": "cg20401567",
+    "mean_abs_ig": 0.0073803547,
+    "gene": null,
+    "region": null
+  },
+  {
+    "rank": 4,
+    "probe": "cg06384607",
+    "mean_abs_ig": 0.007172355,
+    "gene": "TBXA2R;TBXA2R",
+    "region": "5'UTR;5'UTR"
+  },
+  {
+    "rank": 5,
+    "probe": "cg08269485",
+    "mean_abs_ig": 0.00696629,
+    "gene": "HCCA2;LOC402778",
+    "region": "Body;TSS200"
+  },
+  {
+    "rank": 6,
+    "probe": "cg15720535",
+    "mean_abs_ig": 0.0069569964,
+    "gene": "AGPAT2;AGPAT2",
+    "region": "TSS1500;TSS1500"
+  },
+  {
+    "rank": 7,
+    "probe": "cg22956254",
+    "mean_abs_ig": 0.0069062314,
+    "gene": "GDF3",
+    "region": "TSS1500"
+  },
+  {
+    "rank": 8,
+    "probe": "cg18547299",
+    "mean_abs_ig": 0.0068132,
+    "gene": "PODNL1;PODNL1;PODNL1",
+    "region": "Body;TSS1500;Body"
+  },
+  {
+    "rank": 9,
+    "probe": "cg04697056",
+    "mean_abs_ig": 0.0068116947,
+    "gene": "FAT1",
+    "region": "Body"
+  },
+  {
+    "rank": 10,
+    "probe": "cg18825419",
+    "mean_abs_ig": 0.0062937126,
+    "gene": "ABI1;ABI1;ABI1;ABI1",
+    "region": "TSS1500;TSS1500;TSS1500;TSS1500"
+  },
+  {
+    "rank": 11,
+    "probe": "cg22956205",
+    "mean_abs_ig": 0.0061486703,
+    "gene": null,
+    "region": null
+  },
+  {
+    "rank": 12,
+    "probe": "cg14972827",
+    "mean_abs_ig": 0.006048728,
+    "gene": null,
+    "region": null
+  },
+  {
+    "rank": 13,
+    "probe": "cg10588023",
+    "mean_abs_ig": 0.0059690233,
+    "gene": null,
+    "region": null
+  },
+  {
+    "rank": 14,
+    "probe": "cg08269733",
+    "mean_abs_ig": 0.005965827,
+    "gene": "CDH8",
+    "region": "5'UTR"
+  },
+  {
+    "rank": 15,
+    "probe": "cg10346364",
+    "mean_abs_ig": 0.0058451565,
+    "gene": "LOC100130987;CLCF1;CLCF1",
+    "region": "Body;TSS1500;TSS1500"
+  },
+  {
+    "rank": 16,
+    "probe": "cg03063658",
+    "mean_abs_ig": 0.005841431,
+    "gene": "SH3RF3",
+    "region": "Body"
+  },
+  {
+    "rank": 17,
+    "probe": "cg17771652",
+    "mean_abs_ig": 0.0057818172,
+    "gene": "VCAN;VCAN;VCAN;VCAN",
+    "region": "5'UTR;5'UTR;5'UTR;5'UTR"
+  },
+  {
+    "rank": 18,
+    "probe": "cg10599438",
+    "mean_abs_ig": 0.00568913,
+    "gene": "PRTN3",
+    "region": "Body"
+  },
+  {
+    "rank": 19,
+    "probe": "cg10587913",
+    "mean_abs_ig": 0.005668466,
+    "gene": "HOXC9",
+    "region": "TSS1500"
+  },
+  {
+    "rank": 20,
+    "probe": "cg01385412",
+    "mean_abs_ig": 0.0055657118,
+    "gene": null,
+    "region": null
+  },
+  {
+    "rank": 21,
+    "probe": "cg13078381",
+    "mean_abs_ig": 0.0052142097,
+    "gene": null,
+    "region": null
+  },
+  {
+    "rank": 22,
+    "probe": "cg25046953",
+    "mean_abs_ig": 0.0051297653,
+    "gene": null,
+    "region": null
+  },
+  {
+    "rank": 23,
+    "probe": "cg08974852",
+    "mean_abs_ig": 0.004932688,
+    "gene": "LOC253724",
+    "region": "Body"
+  },
+  {
+    "rank": 24,
+    "probe": "cg05032957",
+    "mean_abs_ig": 0.0048935274,
+    "gene": "OR5E1P",
+    "region": "TSS1500"
+  },
+  {
+    "rank": 25,
+    "probe": "cg04012523",
+    "mean_abs_ig": 0.004822681,
+    "gene": null,
+    "region": null
+  },
+  {
+    "rank": 26,
+    "probe": "cg22570042",
+    "mean_abs_ig": 0.0047501056,
+    "gene": "CCDC144NL",
+    "region": "TSS200"
+  },
+  {
+    "rank": 27,
+    "probe": "cg08269653",
+    "mean_abs_ig": 0.0047286637,
+    "gene": "FAM5B",
+    "region": "Body"
+  },
+  {
+    "rank": 28,
+    "probe": "cg26142132",
+    "mean_abs_ig": 0.004701,
+    "gene": "AANAT;AANAT",
+    "region": "TSS200;Body"
+  },
+  {
+    "rank": 29,
+    "probe": "cg08269742",
+    "mean_abs_ig": 0.0046778573,
+    "gene": "PIK3R5",
+    "region": "5'UTR"
+  },
+  {
+    "rank": 30,
+    "probe": "cg24684348",
+    "mean_abs_ig": 0.004607748,
+    "gene": "TCF7L1",
+    "region": "Body"
+  }
+]
