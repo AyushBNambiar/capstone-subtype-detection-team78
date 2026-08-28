@@ -35,8 +35,11 @@ from sklearn.decomposition import PCA
 from sklearn.utils import class_weight
 from sklearn.metrics import matthews_corrcoef, roc_auc_score, recall_score, precision_score, accuracy_score, confusion_matrix
 
+import json
+import time
+
 from step4_cnn_bottleneck_model import build_head
-from config import THYROID_PATH, MODEL_PATH
+from config import THYROID_PATH, MODEL_PATH, RESULTS_PATH
 
 LOCKED_CFG = dict(pca_dim=50, hidden_dim=16, l2=0.01, dropout=0.3, lr=1e-3)
 
@@ -114,3 +117,29 @@ print(f'Accuracy:        {acc:.4f}')
 print(f'fvPTC Recall:    {recall1:.4f}')
 print(f'fvPTC Precision: {precision1:.4f}')
 print(f'Confusion matrix (rows=true, cols=pred, [cvPTC, fvPTC]):\n{cm}')
+
+# Recorded 2026-08-28: no output file existed for this script before now --
+# HANDOVER_PROJECT_CONTEXT.md's numbers (MCC 0.5831, AUC 0.8097, Acc 0.8478)
+# were the only record of a prior run. This save is new; the values below
+# are checked against that prior record as a consistency check, not assumed.
+RECORDED_REFERENCE = dict(mcc=0.5831, auc=0.8097, accuracy=0.8478)
+result = dict(
+    description='Final ONE-SHOT held-out test evaluation, locked config, 92-sample test set',
+    locked_config=LOCKED_CFG,
+    mcc=float(mcc), auc=float(auc), accuracy=float(acc),
+    fvptc_recall=float(recall1), fvptc_precision=float(precision1),
+    confusion_matrix=cm.tolist(),
+    n_test_samples=int(len(y_test)),
+    recorded_reference_2026_08_11=RECORDED_REFERENCE,
+    matches_recorded_reference=dict(
+        mcc=abs(mcc - RECORDED_REFERENCE['mcc']) < 1e-3,
+        auc=abs(auc - RECORDED_REFERENCE['auc']) < 1e-3,
+        accuracy=abs(acc - RECORDED_REFERENCE['accuracy']) < 1e-3,
+    ),
+    run_timestamp=time.strftime('%Y-%m-%d %H:%M:%S'),
+)
+out_path = Path(RESULTS_PATH, 'step11_final_lockin_test_eval_result.json')
+with open(out_path, 'w') as f:
+    json.dump(result, f, indent=2)
+print(f'\nSaved {out_path}')
+print(f'Matches recorded reference: {result["matches_recorded_reference"]}')

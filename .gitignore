@@ -47,3 +47,10 @@ archive/
 code/thyroid/stage2_filtering_run/
 code/thyroid/stage2_confound_check/
 Dataset/TCGA_Tiles/fvPTC/
+
+# ===== Jupyter frontend scratch dir (VS Code Jupyter extension), not project source =====
+code/thyroid/.virtual_documents/
+
+# ===== Illumina 450K manifest -- re-downloadable from NCBI GEO (GPL13534), not original work =====
+Dataset/Datasets/GPL13534_HumanMethylation450_15017482_v.1.1.csv
+Dataset/Datasets/GPL13534_HumanMethylation450_15017482_v.1.1.csv.gz
