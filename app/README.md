@@ -31,14 +31,15 @@ that path. The Cohort tab lists both, separately labelled. They must not be
 mixed.
 
 An "Image branch" tab mirrors the methylation branch's Sample/Cohort split
-when `Dataset/Results/image_stage10_*` and `image_stage13_*` artifacts are
-present: a **Sample** tab browses individual out-of-fold cases (verdict,
-P(fvPTC) as tile-vote fraction, tile count/agreement, calibration band),
-switchable between the Stage 1 (frozen) and Stage 2 (fine-tuned) CV runs; a
-**Cohort** tab shows the summary table and case-level confusion matrices.
-All computed live from the committed per-fold `.npz` predictions. Tile
-agreement is reported as a raw number, not a validated confidence signal —
-still no fusion between the two branches.
+when image-branch CV artifacts are present: a **Sample** tab browses
+individual out-of-fold cases (verdict, P(fvPTC) as tile-vote fraction, tile
+count/agreement, calibration band); a **Cohort** tab shows the summary
+table and case-level confusion matrix. Like the methylation branch, one
+model is shown — the most complete CV run present (fine-tuned over frozen
+backbone, when both exist; see `data.IMAGE_STAGES` for what "most complete"
+means). All computed live from the committed per-fold `.npz` predictions.
+Tile agreement is reported as a raw number, not a validated confidence
+signal — still no fusion between the two branches.
 
 ## Tests
 
