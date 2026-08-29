@@ -19,6 +19,8 @@ TensorFlow are needed — every input is already committed:
 | `Dataset/Datasets/ig_full_92/ig_sample*.npy` | per-sample IG attributions |
 | `Dataset/Datasets/ig_full_92/probe_ranking_by_mean_abs_ig.csv` | `cg#######` probe IDs |
 | `Dataset/Datasets/ig_full_92/escalation_ladder_results_full92.json` | IG convergence tier per sample |
+| `Dataset/Results/image_stage{10,13}_cv_summary.json` | image-branch tile-pooled CV MCC/AUC (Stage 1 / Stage 2) |
+| `Dataset/Results/image_stage{10,13}_fold{0-4}_results.npz` | per-tile predictions used to compute case-level accuracy live |
 
 ## What the numbers mean
 
@@ -28,8 +30,15 @@ inference** with dropout off; per-sample probabilities were never saved for
 that path. The Cohort tab lists both, separately labelled. They must not be
 mixed.
 
-The image branch has no trained model, so this demo covers one branch of the
-intended two and performs no fusion.
+An "Image branch" tab mirrors the methylation branch's Sample/Cohort split
+when `Dataset/Results/image_stage10_*` and `image_stage13_*` artifacts are
+present: a **Sample** tab browses individual out-of-fold cases (verdict,
+P(fvPTC) as tile-vote fraction, tile count/agreement, calibration band),
+switchable between the Stage 1 (frozen) and Stage 2 (fine-tuned) CV runs; a
+**Cohort** tab shows the summary table and case-level confusion matrices.
+All computed live from the committed per-fold `.npz` predictions. Tile
+agreement is reported as a raw number, not a validated confidence signal —
+still no fusion between the two branches.
 
 ## Tests
 

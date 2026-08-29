@@ -24,8 +24,9 @@ Two design commitments follow from that, and they constrain most of the decision
 | **Methylation (1D CNN)** | ✅ Production model locked in | Test MCC **0.583**, AUC **0.810**, accuracy **0.848** on 92 held-out samples |
 | **MC Dropout confidence** | ✅ Validated on held-out data | Confident 54% of cases: MCC **0.738** vs 0.559 full-set |
 | **IG explainability** | ✅ Validated on all 92 held-out samples | Completeness check passes for every sample (90 standard-tier, 2 doubled-tier, zero flagged) |
-| **Image (2D CNN)** | 🔨 Tiling complete, model training pending | Stage 3 tiling: **134/134** cases, 350,600 tiles |
-| **Fusion** | ⛔ Not started | Blocked on the image branch |
+| **Image (2D CNN)** | 🔨 Confound-controlled CV trained, gates pending | Stage 2 (fine-tuned) case-level accuracy **86.8%** (5-fold CV, n=76 cases), above the 81.5% site-only gate |
+| **Grad-CAM / DJ-split / negative controls** | ⛔ Not started | Required before the image branch's result can be called done — see [`docs/image_branch_preregistration.md`](docs/image_branch_preregistration.md) |
+| **Fusion** | ⛔ Not started | Blocked on the image branch gates above |
 
 This README is the narrative of record — the earlier standalone handover doc was folded into it and removed to avoid two documents drifting apart.
 
@@ -146,12 +147,24 @@ TCGA-THCA slides here are **multi-instance DICOM WSIs** — one `.dcm` per pyram
 
 1. **Stage 1 — POC** (`image_stage1_poc.py`) ✅ Pyramid has only 4 levels `[0, 2, 4, 5]`; there is no native ~20× level, so tiles are read at 1024×1024 native ~40× then Lanczos-downsampled 2× to 512×512.
 2. **Stage 2 — filtering** (`image_stage2_filtering.py`) ✅ Tissue → blur → ink → thin-line → density. Test-case funnel: 10,416 grid cells → 3,668 tissue-kept → **3,354 final** (91.4% survival).
-3. **Stage 3 — full 134-case run** (`image_stage3_full_run.py`) ✅ **134/134 done.** 350,600 tiles, ~130h wall time. Model training is the next step (pending).
-4. Macenko stain normalization — pending
-5. 2D CNN training, **case-level split** — pending
-6. Grad-CAM validation gate + EM-site subgroup eval — pending
-7. Fusion wiring — pending
-8. Demo on `PairedDemoSet` — pending
+3. **Stage 3 — full 134-case run** (`image_stage3_full_run.py`) ✅ **134/134 done.** 350,600 tiles, ~130h wall time.
+4. Macenko stain normalization (`macenko_stain_norm.py`) ✅ implemented — not yet folded into the training pipeline below.
+5. **2D CNN training, case-level split** ✅ EfficientNetB0, confound-controlled 5-fold CV (Stage 1 frozen backbone `image_stage10_confound_cv_train.py`, Stage 2 fine-tuned `image_stage13_finetune_stage2_5fold.py`) — see results below. The earlier stage-5 full-data run is confound-affected and superseded by this.
+6. Grad-CAM validation gate — **not started, no script exists yet.** EM-site subgroup eval (`image_stage6_em_subgroup_eval.py`) ✅ run, but only against the superseded stage-5 model — needs rerunning against the confound-controlled Stage 1/2 heads.
+7. DJ-only split re-evaluation + three negative controls (site-detector, morphology-destroyed, within-site label shuffle) — pending, required by the pre-registration before any positive result counts (see below).
+8. Fusion wiring — pending, blocked on 6–7.
+9. Demo on `PairedDemoSet` — pending.
+
+### Confound-controlled CV results
+
+Both stages exclude every `TCGA-EM-*` case and all 27 `PairedDemoSet` patients from train **and** val, in every fold (pool: 76 cases, 53 cvPTC / 23 fvPTC). Flat 5-fold CV, **not nested** — nested CV is future work. Case-level accuracy is majority vote over each case's evaluated tiles, computed directly from the committed per-fold `.npz` predictions (`code/thyroid/ImageBranchConfoundControlledCV_Results.ipynb`, `ImageBranchStage2FineTuneCV_Results.ipynb`; also surfaced live in the demo app's "Image branch" tab).
+
+| Stage | Case-level accuracy | cvPTC recall | fvPTC recall | Tile-pooled MCC (mean ± std) |
+|---|---|---|---|---|
+| Stage 1 — frozen backbone | **81.6%** | 0.887 | 0.652 | 0.279 ± 0.117 |
+| Stage 2 — fine-tuned (unfreeze `block6`/`block7`) | **86.8%** | 0.925 | 0.739 | 0.428 ± 0.132 |
+
+Stage 2 improves on every metric over Stage 1, consistently across folds. The pre-registered site-only gate (below) was computed on the *original* EM-included split — this CV already excludes EM, so it's a reference point rather than a like-for-like comparison, and clearing it here is **not** the same as clearing the pre-registration's actual required gates (DJ-only split, three negative controls, Grad-CAM), none of which have been run yet. Read as encouraging, not as a finished result.
 
 ### Three confounds found before training anything
 
@@ -184,10 +197,10 @@ A Gradio app (`app/`) walks through the methylation branch's predictions on the 
 ```bash
 python3 -m pip install -r app/requirements.txt
 python3 -m app.main        # run from the repository root
-python3 -m pytest tests/ -v # 56 tests, app/data.py + app/panels.py
+python3 -m pytest tests/ -v # 77 tests, app/data.py + app/panels.py
 ```
 
-The image branch has no trained model yet, so the demo covers one branch only and performs no fusion. Per-sample probabilities shown are MC Dropout (MCC 0.5591) — distinct from the README's headline MCC 0.5831, which is standard inference with dropout off; the Cohort tab labels both separately.
+An **Image branch** tab mirrors the methylation branch's own Sample/Cohort split: a **Sample** tab browses individual out-of-fold cases (verdict, P(fvPTC) as the fraction of that case's tiles voting fvPTC, tile count/agreement, and a calibration band), with a stage switch between Stage 1 (frozen backbone) and Stage 2 (fine-tuned); a **Cohort** tab shows the CV summary table and case-level confusion matrices for both stages. Everything is computed live from the committed `.npz` per-tile predictions, when those artifacts are present. Tile agreement is shown as a raw descriptive number, not as a validated confidence signal — that check hasn't been done for the image branch the way MC Dropout was for methylation. Still no fusion between the two branches. Per-sample methylation probabilities shown are MC Dropout (MCC 0.5591) — distinct from the README's headline MCC 0.5831, which is standard inference with dropout off; the Cohort tab labels both separately.
 
 This is **Phase 1** — everything above runs off committed JSON/`.npy` files, no model access required. **Phase 2** (`code/scripts/export_demo_predictions.py`, standard-inference predictions with real patient barcodes instead of `Sample #N`) is specced in [`docs/RUNBOOK_demo_on_model_machine.md`](docs/RUNBOOK_demo_on_model_machine.md) but **the export script does not exist yet** — it can only be written and tested on a machine holding the model artifacts. Details and test instructions: [`app/README.md`](app/README.md).
 
@@ -202,7 +215,7 @@ Only code, docs and small metadata are tracked. Bulk data, tiles, tensors and ch
 │   ├── main.py               app entrypoint
 │   ├── data.py                loads predictions, IG attributions, calibration bands
 │   └── panels.py              result card, stat tiles, charts
-├── tests/                   56 passing — app/data.py + app/panels.py
+├── tests/                   77 passing — app/data.py + app/panels.py
 ├── code/
 │   ├── config.py                 loads paths from .env (not committed)
 │   ├── preprocessing/            ThyroidDataset.ipynb — builds training tensors
@@ -293,9 +306,9 @@ These come from repeated experience on this project, not from style preference:
 
 - `TCGA-FY-A4B0` relabel still unapplied to training tensors
 - Only 27 of 92 `PairedDemoSet` patients have a downloaded slide
-- 2D CNN not yet trained; must clear the pre-registered site-only baseline (0.815 test / 0.858 cohort) and the DJ-only split gate before a result means anything (see [`docs/image_branch_preregistration.md`](docs/image_branch_preregistration.md))
-- Not attempted: deeper backbone fine-tuning — deprioritized given the last-block collapse
-- Demo covers the methylation branch only — no image branch, no fusion yet
+- 2D CNN confound-controlled CV trained (Stage 1 frozen, Stage 2 fine-tuned — 86.8% case-level accuracy), but the DJ-only split re-evaluation, the three negative controls, and Grad-CAM are all still pending before a result means anything (see [`docs/image_branch_preregistration.md`](docs/image_branch_preregistration.md))
+- Not attempted: deeper *methylation-branch* backbone fine-tuning — deprioritized given the last-block collapse (unrelated to the image branch's successful Stage 2 fine-tune)
+- Demo now has an Image branch tab with per-case Sample browsing and a Cohort summary, mirroring the methylation tabs (no fusion) — see below
 - Demo Phase 2 (`code/scripts/export_demo_predictions.py`, real barcodes + standard-inference predictions) is specced but not written — see [`docs/RUNBOOK_demo_on_model_machine.md`](docs/RUNBOOK_demo_on_model_machine.md)
 - `step17_ig_reduced_probeset_cv.py` ran but its result was never folded into a written verdict
 - CpG probe annotation, results table, Docker/ONNX packaging
