@@ -31,8 +31,8 @@ _ZERO = "#9a9a94"       # neutral midpoint / axis
 _GRID = "rgba(140,140,132,0.22)"
 
 #: Status steps, reserved. Always shipped with an icon AND a word.
-_GOOD = "#0ca30c"
-_BAD = "#d03b3b"
+_GOOD = "#30d158"
+_BAD = "#ff453a"
 
 #: Sequential blue ramp for magnitude (confusion matrices).
 _SEQ = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#0d366b"]
@@ -135,6 +135,54 @@ def tier_note(tier: dict | None) -> str:
         f"deterministic (dropout-off) forward pass, not the MC Dropout mean "
         f"shown above._"
     )
+
+
+def explanation_narrative(row: pd.Series, top: pd.DataFrame) -> str:
+    """Plain-language walkthrough of why IG attributed this call as it did.
+
+    Names the specific probes driving the verdict rather than leaving the
+    reader to read them off the chart -- the chart shows magnitude, this
+    says which probes mattered and in which direction, in prose.
+    """
+    pred = row["pred_subtype"]
+    other = "cvPTC" if pred == "fvPTC" else "fvPTC"
+    supporting_dir = f"toward {pred}"
+    opposing_dir = f"toward {other}"
+
+    supporting = top[top["direction"] == supporting_dir].head(3)
+    opposing = top[top["direction"] == opposing_dir].head(3)
+
+    def probe_list(frame: pd.DataFrame) -> str:
+        return ", ".join(f"`{p}`" for p in frame["probe_id"])
+
+    parts = [
+        "### How the model reached this call",
+        "Integrated Gradients attributes the predicted probability back to "
+        f"individual probes: each probe's attribution says how much its "
+        f"methylation value pushed the score toward **{pred}** (positive) or "
+        f"toward **{other}** (negative), relative to a neutral baseline.",
+    ]
+    if not supporting.empty:
+        parts.append(
+            f"Of the {len(top)} probes shown in the chart above, methylation "
+            f"at {probe_list(supporting)} contributed most toward the "
+            f"**{pred}** call."
+        )
+    if not opposing.empty:
+        parts.append(
+            f"Working against that call: {probe_list(opposing)}, which "
+            f"pulled toward **{other}** instead."
+        )
+    confidence_clause = (
+        "" if bool(row["is_confident"]) else
+        ", though this sample was flagged for review because its MC Dropout "
+        "uncertainty sits at or above the cohort threshold"
+    )
+    parts.append(
+        f"Net effect: a predicted P(fvPTC) of {float(row['prob_fvptc']):.1%}"
+        f"{confidence_clause}."
+    )
+    return "\n\n".join(parts)
 
 
 def ig_figure(df: pd.DataFrame) -> go.Figure:
@@ -288,6 +336,46 @@ def image_calibration_line(band: pd.Series, position: dict) -> str:
         f"confound-controlled 5-fold CV), so this describes that cohort "
         f"rather than being an independent estimate._"
     )
+
+
+def image_explanation_narrative(row: pd.Series) -> str:
+    """Plain-language walkthrough of how this case's verdict was reached.
+
+    Mirrors explanation_narrative's role for the methylation branch, but
+    the image branch has no per-tile attribution or Grad-CAM yet (see
+    docs/image_branch_preregistration.md), so this explains the tile vote
+    itself rather than naming which morphological regions drove it --
+    and says plainly that the latter isn't available.
+    """
+    pred = row["pred_subtype"]
+    other = "cvPTC" if pred == "fvPTC" else "fvPTC"
+    n_tiles = int(row["n_tiles"])
+    pct = float(row["prob_fvptc"])
+    agree = float(row["tile_agreement"])
+    voted_pred_frac = pct if pred == "fvPTC" else 1 - pct
+    n_pred = round(voted_pred_frac * n_tiles)
+
+    parts = [
+        "### How the model reached this call",
+        (
+            f"This case's verdict is a majority vote over its **{n_tiles}** "
+            f"evaluated tiles: **{n_pred} of {n_tiles}** ({voted_pred_frac:.0%}) "
+            f"voted **{pred}**, the rest voted {other}, giving the predicted "
+            f"P(fvPTC) of {pct:.1%} shown above."
+        ),
+        (
+            f"**{agree:.0%}** of tiles agree with the final case-level call -- "
+            f"a measure of how uniform the vote was, not a validated confidence "
+            f"signal the way MC Dropout uncertainty is for the methylation branch."
+        ),
+        (
+            "No per-tile morphological evidence (e.g. Grad-CAM) is shown here: "
+            "that validation gate has not been run yet, so there is no basis "
+            "for pointing to *which* regions of the slide drove the vote -- "
+            "only that a majority of tiles voted this way."
+        ),
+    ]
+    return "\n\n".join(parts)
 
 
 #: The number every image-branch result must beat before it demonstrates

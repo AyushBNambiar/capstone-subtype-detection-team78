@@ -67,6 +67,42 @@ def test_tier_note_handles_a_missing_entry():
     assert "tier" in text.lower()
 
 
+def _top(**overrides):
+    df = pd.DataFrame({
+        "probe_index": [3, 1, 7, 9],
+        "probe_id": ["cg000003", "cg000001", "cg000007", "cg000009"],
+        "ig_value": [0.9, 0.4, -0.5, -0.2],
+        "abs_ig": [0.9, 0.4, 0.5, 0.2],
+        "direction": [
+            "toward fvPTC", "toward fvPTC", "toward cvPTC", "toward cvPTC",
+        ],
+    })
+    return df
+
+
+def test_explanation_narrative_names_supporting_probes():
+    text = panels.explanation_narrative(_row(), _top())
+    assert "cg000003" in text
+    assert "cg000001" in text
+
+
+def test_explanation_narrative_names_opposing_probes():
+    text = panels.explanation_narrative(_row(), _top())
+    assert "cg000007" in text
+
+
+def test_explanation_narrative_notes_when_flagged():
+    text = panels.explanation_narrative(
+        _row(is_confident=False), _top()
+    )
+    assert "flagged for review" in text
+
+
+def test_explanation_narrative_omits_flag_note_when_confident():
+    text = panels.explanation_narrative(_row(is_confident=True), _top())
+    assert "flagged for review" not in text
+
+
 def test_ig_figure_plots_one_bar_per_probe():
     df = pd.DataFrame({
         "probe_index": [3, 1],
@@ -351,3 +387,14 @@ def test_image_confidence_line_is_not_framed_as_validated():
 def test_image_calibration_line_reports_band_stats():
     line = panels.image_calibration_line(_image_band(), {"n": 76, "prob_rank": 10})
     assert "15" in line and "80%" in line and "10" in line
+
+
+def test_image_explanation_narrative_reports_the_tile_vote():
+    text = panels.image_explanation_narrative(_image_case_row())
+    assert "96 of 120" in text
+    assert "cvPTC" in text
+
+
+def test_image_explanation_narrative_says_no_attribution_is_shown():
+    text = panels.image_explanation_narrative(_image_case_row())
+    assert "grad-cam" in text.lower() or "not shown" in text.lower() or "no per-tile" in text.lower()
