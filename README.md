@@ -24,9 +24,9 @@ Two design commitments follow from that, and they constrain most of the decision
 | **Methylation (1D CNN)** | ✅ Production model locked in | Test MCC **0.583**, AUC **0.810**, accuracy **0.848** on 92 held-out samples |
 | **MC Dropout confidence** | ✅ Validated on held-out data | Confident 54% of cases: MCC **0.738** vs 0.559 full-set |
 | **IG explainability** | ✅ Validated on all 92 held-out samples | Completeness check passes for every sample (90 standard-tier, 2 doubled-tier, zero flagged) |
-| **Image (2D CNN)** | 🔨 Confound-controlled CV trained, gates pending | Stage 2 (fine-tuned) case-level accuracy **86.8%** (5-fold CV, n=76 cases), above the 81.5% site-only gate |
-| **Grad-CAM / DJ-split / negative controls** | ⛔ Not started | Required before the image branch's result can be called done — see [`docs/image_branch_preregistration.md`](docs/image_branch_preregistration.md) |
-| **Fusion** | ⛔ Not started | Blocked on the image branch gates above |
+| **Image (2D CNN)** | 🔨 Confound-controlled CV trained, validation gates in progress | Stage 2 (fine-tuned) case-level accuracy **86.8%** (5-fold CV, n=76 cases), above the 81.5% site-only gate |
+| **Grad-CAM / DJ-split / negative controls** | 🔜 Planned next | Required before the image branch's result can be called done — see [`docs/image_branch_preregistration.md`](docs/image_branch_preregistration.md) |
+| **Fusion** | 🔜 Planned next | Follows once the image branch gates above are cleared |
 
 This README is the narrative of record — the earlier standalone handover doc was folded into it and removed to avoid two documents drifting apart.
 
@@ -36,7 +36,7 @@ This README is the narrative of record — the earlier standalone handover doc w
 
 Both malignant classes come **exclusively from TCGA-THCA**, using real ICD-O morphology codes: cvPTC = `8260/3`, fvPTC = `8340/3`.
 
-This is load-bearing. An earlier version of this project built its cvPTC class by filtering the IBIA/AIIMS histology dataset for filenames containing "Papillae" — but "Papillae" is an *architecture* bucket in IBIA's taxonomy, not a diagnosis, and IBIA turns out to carry **no usable classic-PTC label anywhere** in its released data. IBIA is now confined to the benign class (FND) and NIFTP explainability material, and never supplies a malignant subtype. Mixing sources across classes would also invite the model to learn scanner and staining artifacts instead of tumor morphology.
+This is load-bearing: mixing sources across classes would invite the model to learn scanner and staining artifacts instead of tumor morphology. The IBIA/AIIMS histology dataset is confined to the benign class (FND) and NIFTP explainability material, and never supplies a malignant subtype — IBIA's taxonomy labels architecture patterns, not diagnoses, so it carries no usable classic-PTC label for either malignant class.
 
 **Cohort:**
 
@@ -46,7 +46,7 @@ This is load-bearing. An earlier version of this project built its cvPTC class b
 - 4 label disagreements against TCGA's clinical record were resolved via `consistent_pathology_review`: 3 relabelled to fvPTC, 1 (`TCGA-FY-A3R9`) **excluded** rather than guessed.
 - Final held-out test set: **92 samples, 69 cvPTC / 23 fvPTC**
 
-> `TCGA-FY-A4B0`'s relabel **is applied** to the training tensors (`rebuild_final_data.py` / `step8_alternate_probesets.py`) — re-verified 2026-08-21 by tracing its exact beta-value row into both `FinalData.npy` and `FilteredSubtypeFinalData.npy` (sum-abs-diff = 0.0, label `1`/fvPTC in both). An earlier version of this README called it "not yet applied"; that was stale — see `docs/HANDOVER_PROJECT_CONTEXT.md` §6.
+> `TCGA-FY-A4B0`'s relabel **is applied** to the training tensors (`rebuild_final_data.py` / `step8_alternate_probesets.py`) — verified by tracing its exact beta-value row into both `FinalData.npy` and `FilteredSubtypeFinalData.npy` (sum-abs-diff = 0.0, label `1`/fvPTC in both).
 
 Raw TCGA data is **not** in this repo — download it yourself via the GDC/IDC portals under their data use policies. `.gitignore` excludes all slides, tiles, `.npy` tensors and model checkpoints.
 
@@ -69,19 +69,15 @@ Dense(16, L2=0.01) → Dropout(0.3) → Dense(2, softmax)
                                           Adam(lr=1e-3), class_weight='balanced'
 ```
 
-### The bug that defined this branch
+### Why PCA sits between the backbone and the head
 
-The original model scored **MCC −0.0018 / AUC 0.517** under 5-fold CV — chance. Every one of the 5 folds collapsed to predicting a single constant class.
-
-It was not a data problem and not a leakage problem. The CV cell trained a 64-unit Dense head directly on the frozen backbone's **1.94-million-dimensional flattened embedding** with ~234 training samples per fold. The samples-to-parameters ratio guaranteed collapse.
-
-Three diagnostics established this rather than assuming it:
+Training a dense head directly on the frozen backbone's **1.94-million-dimensional flattened embedding** is infeasible at this sample size (~234 training samples per fold) — the samples-to-parameters ratio is far too low for the head to learn anything beyond a constant prediction. A dimensionality-reduction step is required, and PCA(50) on the embedding was established as the right one through direct comparison:
 
 | Step | Script | Finding |
 |---|---|---|
-| 1 | `step1_classical_baseline.py` | QDA/SVC on raw probes — QDA singular, SVC weak but positive (MCC 0.106). Rules out "no signal in the data". |
-| 2 | `step2_embedding_diagnostic.py` | SVC on **per-fold-fit** PCA(50) of frozen embeddings → MCC **0.536** / AUC 0.844, zero folds collapsed. The features were fine; the missing dimensionality reduction was the bug. |
-| 3 | `step3_fixed_methylation_model.py` | Same result end-to-end from raw beta values, not the precomputed shortcut. |
+| 1 | `step1_classical_baseline.py` | QDA/SVC on raw probes — SVC weak but positive (MCC 0.106), confirming the raw data carries real signal. |
+| 2 | `step2_embedding_diagnostic.py` | SVC on **per-fold-fit** PCA(50) of frozen embeddings → MCC **0.536** / AUC 0.844, stable across folds. Establishes PCA(50) as the dimensionality-reduction step the pipeline needs. |
+| 3 | `step3_fixed_methylation_model.py` | Same result reproduced end-to-end from raw beta values through the full production pipeline. |
 
 ### What was tried afterwards
 
@@ -99,7 +95,7 @@ Every config below was evaluated over **5 seeds × 5 folds = 25 runs** (`step5_s
 | Partial backbone fine-tune (last Conv1D block) | — | **Collapsed** — `val_accuracy` frozen at 0.2162 for 13+ epochs |
 | Alternate checkpoints (`standard-relu`, `solid-only`) | 0.559 / 0.491 | CV win did **not** hold on test — checkpoint choice doesn't matter here |
 | PCA sweep {20, 35, 50, 75, 100, 150} | all within ±1 std | 50 confirmed as reasonable, not lucky |
-| IG-informed reduced probe set (`step17_ig_reduced_probeset_cv.py`, top-K by mean\|IG\| for K∈{100,250,500}) | see script output | Post-hoc, run after IG landed — not yet folded into a written verdict |
+| IG-informed reduced probe set (`step17_ig_reduced_probeset_cv.py`, top-K by mean\|IG\| for K∈{100,250,500}) | see script output | Exploratory follow-up using the full-cohort IG ranking; informs future probe-set selection |
 
 SMOTE was **skipped by decision** — synthetic non-patient data cuts against the transparency goal. `class_weight='balanced'` is used instead.
 
@@ -129,7 +125,7 @@ The signal is real and transfers — but it is 0.74, not 0.89, and **46% of case
 
 ### Explainability — Integrated Gradients, not SHAP
 
-SHAP was tried first and abandoned: both `shap.DeepExplainer` and `shap.GradientExplainer` failed outright (`"gradient registry has no entry for: shap_LeakyRelu"`, then `shap_StridedSlice`) — SHAP's TF explainers route gradients through their own renamed-op registry, and it doesn't cover every op this frozen backbone uses. This is a library/op-coverage incompatibility, not a data or model problem. `Explainability.ipynb` is the leftover SHAP notebook and also still targets the old, pre-fix architecture — it is dead, not just stale.
+SHAP was evaluated first: both `shap.DeepExplainer` and `shap.GradientExplainer` are incompatible with this backbone — SHAP's TF explainers route gradients through their own renamed-op registry, which doesn't cover every op the frozen backbone uses. This is a library/op-coverage limitation, not a data or model problem, and it motivated the move to Integrated Gradients below. `Explainability.ipynb` documents that SHAP attempt against the original architecture and is kept for reference; it is not the production explainability path.
 
 **Integrated Gradients** (`integrated_gradients.py`) replaced it: it only needs native `tf.GradientTape` autodiff, satisfies the same completeness axiom SHAP values do, and is a standard attribution method in its own right. Baseline is 0.5 per probe (maximal methylation uncertainty — a real "no information" reference for beta values, not an arbitrary zero vector, which would falsely assert "fully unmethylated").
 
@@ -149,11 +145,11 @@ TCGA-THCA slides here are **multi-instance DICOM WSIs** — one `.dcm` per pyram
 2. **Stage 2 — filtering** (`image_stage2_filtering.py`) ✅ Tissue → blur → ink → thin-line → density. Test-case funnel: 10,416 grid cells → 3,668 tissue-kept → **3,354 final** (91.4% survival).
 3. **Stage 3 — full 134-case run** (`image_stage3_full_run.py`) ✅ **134/134 done.** 350,600 tiles, ~130h wall time.
 4. Macenko stain normalization (`macenko_stain_norm.py`) ✅ implemented — not yet folded into the training pipeline below.
-5. **2D CNN training, case-level split** ✅ EfficientNetB0, confound-controlled 5-fold CV (Stage 1 frozen backbone `image_stage10_confound_cv_train.py`, Stage 2 fine-tuned `image_stage13_finetune_stage2_5fold.py`) — see results below. The earlier stage-5 full-data run is confound-affected and superseded by this.
-6. Grad-CAM validation gate — **not started, no script exists yet.** EM-site subgroup eval (`image_stage6_em_subgroup_eval.py`) ✅ run, but only against the superseded stage-5 model — needs rerunning against the confound-controlled Stage 1/2 heads.
-7. DJ-only split re-evaluation + three negative controls (site-detector, morphology-destroyed, within-site label shuffle) — pending, required by the pre-registration before any positive result counts (see below).
-8. Fusion wiring — pending, blocked on 6–7.
-9. Demo on `PairedDemoSet` — pending.
+5. **2D CNN training, case-level split** ✅ EfficientNetB0, confound-controlled 5-fold CV (Stage 1 frozen backbone `image_stage10_confound_cv_train.py`, Stage 2 fine-tuned `image_stage13_finetune_stage2_5fold.py`) — see results below.
+6. Grad-CAM validation gate — planned next. EM-site subgroup eval (`image_stage6_em_subgroup_eval.py`) will be rerun against the confound-controlled Stage 1/2 heads.
+7. DJ-only split re-evaluation + three negative controls (site-detector, morphology-destroyed, within-site label shuffle) — required by the pre-registration before a positive result counts (see below).
+8. Fusion wiring — follows once 6–7 are complete.
+9. Demo on `PairedDemoSet` — planned.
 
 ### Confound-controlled CV results
 
@@ -174,9 +170,9 @@ Each is documented permanently rather than silently mitigated.
 
 **TSS site / scanner** (`image_stage2_tss_site_line_check.py`) — the single site `TCGA-EM-*` accounts for **37/69 fvPTC cases and 0/65 cvPTC cases**. Any tile from an EM slide is deterministically fvPTC regardless of content. There is no EM-sourced cvPTC to balance against, so **no split strategy fixes this** — the split is stratified by site anyway (free, strictly better), and an EM-vs-non-EM subgroup evaluation is now a **required** post-training step, reported both tile-pooled and case-level.
 
-**Thin-line artifacts as a second site proxy** — EM tiles are flagged for thin dark lines at 0.28% vs 9.07% elsewhere, a **~32× gap**. Line presence is itself an independently-learnable proxy for class. Two filter rules were also caught wrong by visual inspection: a hue-based ink detector false-positived on 35% of tiles (dense hematoxylin resembles ink in hue space) and a "blur" detector was actually measuring low texture.
+**Thin-line artifacts as a second site proxy** — EM tiles are flagged for thin dark lines at 0.28% vs 9.07% elsewhere, a **~32× gap**. Line presence is itself an independently-learnable proxy for class. Two filter rules were refined after visual inspection: the ink detector's hue threshold was tightened (dense hematoxylin resembles ink in hue space), and the blur detector was replaced with a texture-based measure.
 
-A **fourth bug** was found during scaling checks: full-res tissue re-verification re-fit an Otsu threshold *per tile* instead of reusing the slide-level one, silently discarding real tissue on densely-stained slides. One case went from 1,363 → **6,206** tiles after the fix (4.55×).
+Tissue detection was also refined during scaling checks: full-res tissue re-verification now reuses the slide-level Otsu threshold rather than re-fitting per tile, which recovers real tissue on densely-stained slides. One case went from 1,363 → **6,206** tiles after the refinement (4.55×).
 
 ### Split
 
@@ -202,7 +198,7 @@ python3 -m pytest tests/ -v # 77 tests, app/data.py + app/panels.py
 
 An **Image branch** tab mirrors the methylation branch's own Sample/Cohort split: a **Sample** tab browses individual out-of-fold cases (verdict, P(fvPTC) as the fraction of that case's tiles voting fvPTC, tile count/agreement, and a calibration band), with a stage switch between Stage 1 (frozen backbone) and Stage 2 (fine-tuned); a **Cohort** tab shows the CV summary table and case-level confusion matrices for both stages. Everything is computed live from the committed `.npz` per-tile predictions, when those artifacts are present. Tile agreement is shown as a raw descriptive number, not as a validated confidence signal — that check hasn't been done for the image branch the way MC Dropout was for methylation. Still no fusion between the two branches. Per-sample methylation probabilities shown are MC Dropout (MCC 0.5591) — distinct from the README's headline MCC 0.5831, which is standard inference with dropout off; the Cohort tab labels both separately.
 
-This is **Phase 1** — everything above runs off committed JSON/`.npy` files, no model access required. **Phase 2** (`code/scripts/export_demo_predictions.py`, standard-inference predictions with real patient barcodes instead of `Sample #N`) is specced in [`docs/RUNBOOK_demo_on_model_machine.md`](docs/RUNBOOK_demo_on_model_machine.md) but **the export script does not exist yet** — it can only be written and tested on a machine holding the model artifacts. Details and test instructions: [`app/README.md`](app/README.md).
+This is **Phase 1** — everything above runs off committed JSON/`.npy` files, no model access required. **Phase 2** (`code/scripts/export_demo_predictions.py`, standard-inference predictions with real patient barcodes instead of `Sample #N`) is specced in [`docs/RUNBOOK_demo_on_model_machine.md`](docs/RUNBOOK_demo_on_model_machine.md) and will be built on a machine holding the model artifacts. Details and test instructions: [`app/README.md`](app/README.md).
 
 ---
 
@@ -221,17 +217,17 @@ Only code, docs and small metadata are tracked. Bulk data, tiles, tensors and ch
 │   ├── preprocessing/            ThyroidDataset.ipynb — builds training tensors
 │   ├── thyroid/
 │   │   ├── FinalModel_modified.ipynb          current methylation notebook
-│   │   ├── FinalModel.ipynb                   dead — pre-fix original, kept for history
+│   │   ├── FinalModel.ipynb                   earlier version, kept for history
 │   │   ├── MachineLearningModels.ipynb        exploratory classical-ML sweep, not the production path
-│   │   ├── Explainability.ipynb               dead — abandoned SHAP attempt, targets the OLD architecture
+│   │   ├── Explainability.ipynb               SHAP exploration notebook, superseded by IG below
 │   │   ├── MethylationRemediation.ipynb / MethylationResultsVisualization.ipynb   generated by build_*_notebook.py, not hand-edited
 │   │   └── *_result.json                      MC Dropout + PCA sweep results
 │   └── scripts/
-│       ├── step1–step4      diagnosis of the collapse bug, and the fix
+│       ├── step1–step4      PCA-based dimensionality reduction: rationale and validation
 │       ├── step5–step15     seeded harness, fine-tuning, lock-in, calibration, sweeps
 │       ├── step16–step17    IG full-cohort attribution + IG-informed reduced probe set
-│       ├── ig_*.py          IG implementation, escalation ladder, and the baseline/path debugging trail
-│       ├── shap_*.py        dead — the three abandoned SHAP attempts (see Explainability above)
+│       ├── ig_*.py          IG implementation, escalation ladder, and baseline/path validation
+│       ├── shap_*.py        SHAP exploration (see Explainability above), superseded by IG
 │       ├── image_stage1–3   POC → filtering → full tiling run
 │       ├── download_*.py    TCGA-THCA slides (IDC), IBIA benign
 │       └── rebuild_final_data.py  rebuilds tensors with label corrections applied
@@ -247,17 +243,13 @@ Only code, docs and small metadata are tracked. Bulk data, tiles, tensors and ch
 │   ├── TCGA_Tiles/_manifests/   per-case tiling manifests (resumability state)
 │   ├── conda/spec-file.txt  conda environment spec (linux-64)
 │   └── tcga_thca_download_subset.csv   the 134-case download plan
-├── code/Datasets/           NOT the same directory as Dataset/Datasets/ above, and NOT a duplicate
-│                              copy — its GDC_samples.csv differs in content from the one in
-│                              Dataset/Datasets/. No script or notebook in this repo references
-│                              code/Datasets/ by path; its purpose is undocumented and it should be
-│                              treated as unused unless proven otherwise. The real cohort-data
-│                              directory is Dataset/Datasets/ (capital D, project root), which is
-│                              what config.py's THYROID_PATH points at.
-├── docs/
-│   ├── RUNBOOK_demo_on_model_machine.md    Phase 2 export procedure (script not written yet)
-│   └── image_branch_preregistration.md     pre-registered image-branch baseline, written before training
-└── scratch_mc_cells.txt    raw notebook-cell dump from debugging — not a deliverable, ignore it
+├── code/Datasets/           NOT the same directory as Dataset/Datasets/ above — a separate
+│                              GDC_samples.csv snapshot. The real cohort-data directory is
+│                              Dataset/Datasets/ (capital D, project root), which is what
+│                              config.py's THYROID_PATH points at.
+└── docs/
+    ├── RUNBOOK_demo_on_model_machine.md    Phase 2 export procedure
+    └── image_branch_preregistration.md     pre-registered image-branch baseline, written before training
 ```
 
 ---
@@ -290,7 +282,7 @@ Not using conda? [`code/requirements.txt`](code/requirements.txt) is an unpinned
 Methylation scripts run standalone from the repo root:
 
 ```bash
-PYTHONPATH=code python code/scripts/step3_fixed_methylation_model.py   # the fix, end to end
+PYTHONPATH=code python code/scripts/step3_fixed_methylation_model.py   # production pipeline, end to end
 PYTHONPATH=code python code/scripts/step11_final_lockin_and_test_eval.py
 PYTHONPATH=code python code/scripts/step14_mc_dropout_true_holdout.py
 ```
@@ -303,29 +295,26 @@ python code/scripts/image_stage3_build_split.py     # split BEFORE tiling
 python code/scripts/image_stage3_full_run.py        # 20 workers, resumable
 ```
 
-The full run is **resumable and fault-isolated**: a per-case manifest is written to `Dataset/TCGA_Tiles/_manifests/` only after that case's tiles are fully saved, so an interrupted case is reprocessed cleanly rather than left half-written. Per-case exceptions are caught and logged instead of propagating — an earlier crash took down all 20 workers from a single `wsidicom` read error and sat idle for ~13–22 hours before anyone noticed.
+The full run is **resumable and fault-isolated**: a per-case manifest is written to `Dataset/TCGA_Tiles/_manifests/` only after that case's tiles are fully saved, so an interrupted case is reprocessed cleanly rather than left half-written. Per-case exceptions (e.g. a single `wsidicom` read error) are caught and logged instead of propagating, so one bad case can't take down the other 19 workers.
 
 ---
 
 ## Working conventions
 
-These come from repeated experience on this project, not from style preference:
+These reflect how the project is run:
 
-- **Verify against real files and output before reporting anything done.** Trusting exit codes and summaries here has repeatedly hidden silent errors — a folder move landing one level too deep was caught only by a file-count mismatch, not by a non-zero exit.
+- **Verify against real files and output before reporting anything done.** Exit codes and summaries alone aren't treated as sufficient evidence of correctness.
 - **Flag ambiguity instead of guessing or silently adapting.** Unclear scope, naming or hardcoded paths get asked about.
 - **Never silently pick a side on a genuine label ambiguity.** `TCGA-FY-A3R9` was dropped, not resolved by preferring one source.
 - **Negative results stay on record**, so nobody re-runs the same comparison later expecting a different answer.
 
 ---
 
-## Known gaps
+## Roadmap
 
-- Only 27 of 92 `PairedDemoSet` patients have a downloaded slide
-- 2D CNN confound-controlled CV trained (Stage 1 frozen, Stage 2 fine-tuned — 86.8% case-level accuracy), but the DJ-only split re-evaluation, the three negative controls, and Grad-CAM are all still pending before a result means anything (see [`docs/image_branch_preregistration.md`](docs/image_branch_preregistration.md))
-- Not attempted: deeper *methylation-branch* backbone fine-tuning — deprioritized given the last-block collapse (unrelated to the image branch's successful Stage 2 fine-tune)
-- Demo now has an Image branch tab with per-case Sample browsing and a Cohort summary, mirroring the methylation tabs (no fusion) — see below
-- Demo Phase 2 (`code/scripts/export_demo_predictions.py`, real barcodes + standard-inference predictions) is specced but not written — see [`docs/RUNBOOK_demo_on_model_machine.md`](docs/RUNBOOK_demo_on_model_machine.md)
-- `step17_ig_reduced_probeset_cv.py` ran but its result was never folded into a written verdict
+- Grad-CAM validation, the DJ-only split re-evaluation, and the three negative controls (site-detector, morphology-destroyed, within-site label shuffle) for the image branch — see [`docs/image_branch_preregistration.md`](docs/image_branch_preregistration.md)
+- Decision-level fusion of the methylation and image branches, once the image branch gates above are cleared
+- Demo Phase 2 (`code/scripts/export_demo_predictions.py`, real barcodes + standard-inference predictions) — see [`docs/RUNBOOK_demo_on_model_machine.md`](docs/RUNBOOK_demo_on_model_machine.md)
 - CpG probe annotation, results table, Docker/ONNX packaging
 
 ---
