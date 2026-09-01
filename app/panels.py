@@ -30,64 +30,33 @@ CV_COLOUR = "#3987e5"   # toward cvPTC
 _ZERO = "#9a9a94"       # neutral midpoint / axis
 _GRID = "rgba(140,140,132,0.22)"
 
-#: Status steps, reserved. Always shipped with an icon AND a word.
-_GOOD = "#30d158"
-_BAD = "#ff453a"
-
 #: Sequential blue ramp for magnitude (confusion matrices).
 _SEQ = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#0d366b"]
 
 
 def prediction_card(row: pd.Series) -> str:
-    """The verdict, as a card: predicted subtype, probability bar, truth.
-
-    The verdict chip carries an icon AND a word -- colour never carries the
-    correct/incorrect distinction on its own.
-    """
-    ok = bool(row["correct"])
-    chip_bg, chip_fg = (_GOOD, "#ffffff") if ok else (_BAD, "#ffffff")
-    verdict = "\u2713 correct" if ok else "\u2717 incorrect"
-    pct = float(row["prob_fvptc"])
-
-    return f"""
-<div class="pd-card">
-  <div class="pd-head">
-    <span class="pd-eyebrow">Sample #{int(row['sample_index'])}</span>
-    <span class="pd-chip" style="background:{chip_bg};color:{chip_fg}">{verdict}</span>
-  </div>
-  <div class="pd-hero">{row['pred_subtype']}</div>
-  <div class="pd-sub">predicted &middot; true subtype <b>{row['true_subtype']}</b></div>
-  <div class="pd-barwrap" title="P(fvPTC) = {pct:.1%}">
-    <div class="pd-bar" style="width:{pct*100:.1f}%"></div>
-  </div>
-  <div class="pd-scale"><span>P(fvPTC) 0</span><span>{pct:.1%}</span><span>1</span></div>
-</div>
-"""
+    """Predicted subtype, probability, true subtype, and whether they match."""
+    mark = "\u2713 correct" if bool(row["correct"]) else "\u2717 incorrect"
+    return (
+        f"### Sample #{int(row['sample_index'])}\n\n"
+        f"| | |\n|---|---|\n"
+        f"| **Predicted** | **{row['pred_subtype']}** |\n"
+        f"| P(fvPTC) | {row['prob_fvptc']:.1%} |\n"
+        f"| True subtype | {row['true_subtype']} |\n"
+        f"| Outcome | {mark} |\n"
+    )
 
 
 def stat_tiles(row: pd.Series, threshold: float, band: pd.Series) -> str:
-    """Three hero numbers. A single value reads better as a tile than a chart."""
+    """Uncertainty and band hit-rate, as a plain markdown table."""
     state = "Confident" if bool(row["is_confident"]) else "Flagged for review"
-    state_cls = "ok" if bool(row["is_confident"]) else "warn"
-    return f"""
-<div class="pd-tiles">
-  <div class="pd-tile">
-    <div class="pd-tile-k">P(fvPTC)</div>
-    <div class="pd-tile-v">{float(row['prob_fvptc']):.1%}</div>
-    <div class="pd-tile-n">MC Dropout mean</div>
-  </div>
-  <div class="pd-tile">
-    <div class="pd-tile-k">Uncertainty</div>
-    <div class="pd-tile-v">{float(row['uncertainty']):.3f}</div>
-    <div class="pd-tile-n"><span class="pd-dot {state_cls}"></span>{state} &middot; threshold {threshold:g}</div>
-  </div>
-  <div class="pd-tile">
-    <div class="pd-tile-k">Band hit-rate</div>
-    <div class="pd-tile-v">{float(band['accuracy']):.0%}</div>
-    <div class="pd-tile-n">{int(band['n_correct'])} of {int(band['n'])} similarly scored</div>
-  </div>
-</div>
-"""
+    return (
+        f"| | |\n|---|---|\n"
+        f"| P(fvPTC) | {float(row['prob_fvptc']):.1%} (MC Dropout mean) |\n"
+        f"| Uncertainty | {float(row['uncertainty']):.3f} ({state}, threshold {threshold:g}) |\n"
+        f"| Band hit-rate | {float(band['accuracy']):.0%} "
+        f"({int(band['n_correct'])} of {int(band['n'])} similarly scored) |\n"
+    )
 
 
 def confidence_line(row: pd.Series, threshold: float) -> str:
@@ -258,57 +227,35 @@ def confusion_figure(matrix: list[list[int]], title: str) -> go.Figure:
 
 
 def image_prediction_card(row: pd.Series) -> str:
-    """Case-level verdict card -- same layout as prediction_card, but
-    P(fvPTC) is the fraction of that case's tiles voting fvPTC, not a
-    single softmax output.
+    """Case-level verdict, as a plain markdown table -- same layout as
+    prediction_card, but P(fvPTC) is the fraction of that case's tiles
+    voting fvPTC, not a single softmax output.
     """
-    ok = bool(row["correct"])
-    chip_bg, chip_fg = (_GOOD, "#ffffff") if ok else (_BAD, "#ffffff")
-    verdict = "✓ correct" if ok else "✗ incorrect"
-    pct = float(row["prob_fvptc"])
-
-    return f"""
-<div class="pd-card">
-  <div class="pd-head">
-    <span class="pd-eyebrow">Case #{int(row.name)}</span>
-    <span class="pd-chip" style="background:{chip_bg};color:{chip_fg}">{verdict}</span>
-  </div>
-  <div class="pd-hero">{row['pred_subtype']}</div>
-  <div class="pd-sub">predicted &middot; true subtype <b>{row['true_subtype']}</b></div>
-  <div class="pd-barwrap" title="P(fvPTC) = {pct:.1%}">
-    <div class="pd-bar" style="width:{pct*100:.1f}%"></div>
-  </div>
-  <div class="pd-scale"><span>P(fvPTC) 0</span><span>{pct:.1%}</span><span>1</span></div>
-</div>
-"""
+    mark = "✓ correct" if bool(row["correct"]) else "✗ incorrect"
+    return (
+        f"### Case #{int(row.name)}\n\n"
+        f"| | |\n|---|---|\n"
+        f"| **Predicted** | **{row['pred_subtype']}** |\n"
+        f"| P(fvPTC) | {row['prob_fvptc']:.1%} |\n"
+        f"| True subtype | {row['true_subtype']} |\n"
+        f"| Outcome | {mark} |\n"
+    )
 
 
 def image_stat_tiles(row: pd.Series, band: pd.Series) -> str:
-    """Three hero numbers for one case: P(fvPTC), tile count, tile agreement.
+    """Tile count, tile agreement, and band hit-rate for one case.
 
     No confident/flagged split is shown here -- unlike MC Dropout
     uncertainty, tile agreement has not been validated as a confidence
     signal, so it is reported as a raw number, not framed as one.
     """
-    return f"""
-<div class="pd-tiles">
-  <div class="pd-tile">
-    <div class="pd-tile-k">P(fvPTC)</div>
-    <div class="pd-tile-v">{float(row['prob_fvptc']):.1%}</div>
-    <div class="pd-tile-n">fraction of tiles voting fvPTC</div>
-  </div>
-  <div class="pd-tile">
-    <div class="pd-tile-k">Tiles evaluated</div>
-    <div class="pd-tile-v">{int(row['n_tiles'])}</div>
-    <div class="pd-tile-n">{float(row['tile_agreement']):.0%} agree with the case verdict</div>
-  </div>
-  <div class="pd-tile">
-    <div class="pd-tile-k">Band hit-rate</div>
-    <div class="pd-tile-v">{float(band['accuracy']):.0%}</div>
-    <div class="pd-tile-n">{int(band['n_correct'])} of {int(band['n'])} similarly scored</div>
-  </div>
-</div>
-"""
+    return (
+        f"| | |\n|---|---|\n"
+        f"| Tiles evaluated | {int(row['n_tiles'])} "
+        f"({float(row['tile_agreement']):.0%} agree with the case verdict) |\n"
+        f"| Band hit-rate | {float(band['accuracy']):.0%} "
+        f"({int(band['n_correct'])} of {int(band['n'])} similarly scored) |\n"
+    )
 
 
 def image_confidence_line(row: pd.Series) -> str:
