@@ -42,6 +42,128 @@ CAVEATS = """
   the same held-out set.
 """
 
+
+
+#: Forces the app into Gradio's dark theme on load -- Apple's site in dark
+#: mode is the ask, not a light/dark toggle, so this redirects once to the
+#: documented `?__theme=dark` URL param rather than leaving it to system
+#: preference.
+FORCE_DARK_JS = """
+() => {
+  const url = new URL(window.location);
+  if (url.searchParams.get('__theme') !== 'dark') {
+    url.searchParams.set('__theme', 'dark');
+    window.location.href = url.href;
+  }
+}
+"""
+
+CSS = """
+:root, .gradio-container {
+  --pd-ink: #f5f5f7;
+  --pd-muted: #86868b;
+  --pd-line: rgba(255,255,255,.09);
+  --pd-surface: #1d1d1f;
+  --pd-tile-bg: rgba(255,255,255,.045);
+  --pd-accent: #2997ff;
+}
+.gradio-container {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text",
+    "Helvetica Neue", Helvetica, Arial, sans-serif !important;
+  background: #000000 !important;
+}
+.gradio-container, .gradio-container .prose { color: var(--pd-ink); }
+
+.pd-card {
+  border: 1px solid var(--pd-line); border-radius: 18px;
+  padding: 28px 30px 24px; background: var(--pd-surface);
+  box-shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+}
+.pd-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.pd-eyebrow {
+  font-size: 12px; color: var(--pd-muted); font-weight:590;
+  letter-spacing:.01em;
+}
+.pd-chip {
+  font-size:12px; font-weight:590; padding:5px 12px; border-radius:980px;
+  white-space:nowrap;
+}
+.pd-hero {
+  font-size: 40px; line-height:1.08; font-weight:600; margin:14px 0 2px;
+  letter-spacing:-.015em; color: var(--pd-ink);
+}
+.pd-sub { font-size:14px; color: var(--pd-muted); margin-bottom:20px; }
+.pd-barwrap {
+  height:6px; border-radius:980px; background: rgba(255,255,255,.12);
+  overflow:hidden;
+}
+.pd-bar { height:100%; border-radius:980px; background: var(--pd-accent); }
+.pd-scale {
+  display:flex; justify-content:space-between; font-size:11px;
+  color: var(--pd-muted); margin-top:8px;
+}
+.pd-scale span:nth-child(2) { font-weight:590; color: var(--pd-ink); }
+
+.pd-tiles {
+  display:grid; grid-template-columns:repeat(3,1fr); margin-top:20px;
+  border-radius:18px; background: var(--pd-tile-bg); overflow:hidden;
+  border: 1px solid var(--pd-line);
+}
+.pd-tile { padding:16px 18px; border-right:1px solid var(--pd-line); }
+.pd-tile:last-child { border-right:none; }
+.pd-tile-k {
+  font-size:11px; color:var(--pd-muted); font-weight:590;
+}
+.pd-tile-v {
+  font-size:24px; font-weight:600; margin:6px 0 2px;
+  letter-spacing:-.01em; color:var(--pd-ink);
+}
+.pd-tile-n { font-size:11.5px; color:var(--pd-muted); }
+.pd-dot {
+  display:inline-block; width:7px; height:7px; border-radius:999px;
+  margin-right:6px; vertical-align:middle;
+}
+.pd-dot.ok { background:#30d158; }
+.pd-dot.warn { background:#ff9f0a; }
+
+@media (max-width: 760px) {
+  .pd-tiles { grid-template-columns:1fr; }
+  .pd-tile { border-right:none; border-bottom:1px solid var(--pd-line); }
+  .pd-tile:last-child { border-bottom:none; }
+}
+"""
+
+THEME = gr.themes.Base(
+    primary_hue=gr.themes.colors.blue,
+    neutral_hue=gr.themes.colors.gray,
+    radius_size=gr.themes.sizes.radius_lg,
+    font=[
+        gr.themes.Font("-apple-system"), "BlinkMacSystemFont",
+        "SF Pro Text", "Helvetica Neue", "Arial", "sans-serif",
+    ],
+).set(
+    body_background_fill="#fbfbfd",
+    block_background_fill="#fbfbfd",
+    block_border_width="0px",
+    block_shadow="none",
+    button_primary_background_fill="#0071e3",
+    button_primary_background_fill_hover="#0077ed",
+    button_primary_text_color="#ffffff",
+    body_background_fill_dark="#000000",
+    block_background_fill_dark="#000000",
+    block_border_width_dark="0px",
+    block_shadow_dark="none",
+    body_text_color_dark="#f5f5f7",
+    body_text_color_subdued_dark="#86868b",
+    background_fill_primary_dark="#000000",
+    background_fill_secondary_dark="#1d1d1f",
+    border_color_primary_dark="rgba(255,255,255,.09)",
+    button_primary_background_fill_dark="#2997ff",
+    button_primary_background_fill_hover_dark="#4dabff",
+    button_primary_text_color_dark="#ffffff",
+    panel_background_fill_dark="#000000",
+)
+
 def build_demo() -> gr.Blocks:
     predictions = data.load_predictions()
     result = data.load_results()
@@ -88,8 +210,8 @@ def build_demo() -> gr.Blocks:
                             label="Probes shown in the attribution chart",
                         )
                     with gr.Column(scale=2):
-                        card = gr.Markdown()
-                        tiles = gr.Markdown()
+                        card = gr.HTML()
+                        tiles = gr.HTML()
                         confidence = gr.Markdown()
                         calibration = gr.Markdown()
                         ig_plot = gr.Plot()
@@ -153,8 +275,8 @@ def build_demo() -> gr.Blocks:
                                 info=f"{len(image_df)} cases the model never saw during training",
                             )
                         with gr.Column(scale=2):
-                            img_card = gr.Markdown()
-                            img_tiles = gr.Markdown()
+                            img_card = gr.HTML()
+                            img_tiles = gr.HTML()
                             img_confidence = gr.Markdown()
                             img_calibration = gr.Markdown()
                             img_explanation = gr.Markdown()
@@ -197,4 +319,4 @@ def build_demo() -> gr.Blocks:
 
 if __name__ == "__main__":
     # Gradio 6 takes theme and css at launch time, not on the Blocks.
-    build_demo().launch()
+    build_demo().launch(theme=THEME, css=CSS, js=FORCE_DARK_JS)
