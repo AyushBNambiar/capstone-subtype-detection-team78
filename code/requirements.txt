@@ -1,0 +1,25 @@
+# Pip alternative to Dataset/conda/spec-file.txt (which is linux-64 conda-specific)
+# for running code/scripts and code/thyroid notebooks. Unpinned — see
+# Dataset/conda/spec-file.txt for the exact versions this project was built against.
+#
+# Not needed for the app/ demo — see app/requirements.txt for that.
+
+numpy
+pandas
+scipy
+scikit-learn
+tensorflow
+tf_keras
+shap
+matplotlib
+plotly
+seaborn
+lightgbm
+scikeras
+python-dotenv
+Pillow
+scikit-image
+wsidicom
+idc-index
+requests
+jupyter

@@ -46,7 +46,7 @@ This is load-bearing. An earlier version of this project built its cvPTC class b
 - 4 label disagreements against TCGA's clinical record were resolved via `consistent_pathology_review`: 3 relabelled to fvPTC, 1 (`TCGA-FY-A3R9`) **excluded** rather than guessed.
 - Final held-out test set: **92 samples, 69 cvPTC / 23 fvPTC**
 
-> ⚠️ **`TCGA-FY-A4B0`'s relabel is logged but not yet applied** to the training tensors. Apply it (via `code/scripts/rebuild_final_data.py`) before any retrain.
+> `TCGA-FY-A4B0`'s relabel **is applied** to the training tensors (`rebuild_final_data.py` / `step8_alternate_probesets.py`) — re-verified 2026-08-21 by tracing its exact beta-value row into both `FinalData.npy` and `FilteredSubtypeFinalData.npy` (sum-abs-diff = 0.0, label `1`/fvPTC in both). An earlier version of this README called it "not yet applied"; that was stale — see `docs/HANDOVER_PROJECT_CONTEXT.md` §6.
 
 Raw TCGA data is **not** in this repo — download it yourself via the GDC/IDC portals under their data use policies. `.gitignore` excludes all slides, tiles, `.npy` tensors and model checkpoints.
 
@@ -237,9 +237,23 @@ Only code, docs and small metadata are tracked. Bulk data, tiles, tensors and ch
 │       └── rebuild_final_data.py  rebuilds tensors with label corrections applied
 ├── Dataset/
 │   ├── Datasets/            cohort tables, case lists, split CSV, IBIA metadata, ig_full_92/
+│   ├── Results/
+│   │   ├── {Differential,Filtered,Unfiltered}{Cancer,Subtype}/   per-classifier CV result CSVs
+│   │   │                        (SVC/LGBM/QDA/RF/NeuralNetwork/Logistic-elastic/Dummy) from the
+│   │   │                        classical-ML sweep in MachineLearningModels.ipynb, one folder per
+│   │   │                        probe-set (Differential/Filtered/Unfiltered) × label (Cancer/Subtype)
+│   │   │                        combination — exploratory, not the production methylation path
+│   │   └── image_stage*, step*   image-branch and methylation-branch CV/lock-in artifacts (see above)
 │   ├── TCGA_Tiles/_manifests/   per-case tiling manifests (resumability state)
 │   ├── conda/spec-file.txt  conda environment spec (linux-64)
 │   └── tcga_thca_download_subset.csv   the 134-case download plan
+├── code/Datasets/           NOT the same directory as Dataset/Datasets/ above, and NOT a duplicate
+│                              copy — its GDC_samples.csv differs in content from the one in
+│                              Dataset/Datasets/. No script or notebook in this repo references
+│                              code/Datasets/ by path; its purpose is undocumented and it should be
+│                              treated as unused unless proven otherwise. The real cohort-data
+│                              directory is Dataset/Datasets/ (capital D, project root), which is
+│                              what config.py's THYROID_PATH points at.
 ├── docs/
 │   ├── RUNBOOK_demo_on_model_machine.md    Phase 2 export procedure (script not written yet)
 │   └── image_branch_preregistration.md     pre-registered image-branch baseline, written before training
@@ -255,7 +269,7 @@ conda create --name capstone78 --file Dataset/conda/spec-file.txt
 conda activate capstone78
 ```
 
-Then create `code/.env` — `config.py` reads these and nothing resolves without them:
+Then copy [`code/.env.example`](code/.env.example) to `code/.env` and fill in absolute paths — `config.py` reads these and nothing resolves without them:
 
 ```dotenv
 CODE_PATH=/abs/path/to/code
@@ -268,6 +282,8 @@ TENSORBOARD_PATH=/abs/path/to/Dataset/Tensorboard
 ```
 
 The image-branch scripts additionally use hardcoded `SLIDES_ROOT` / `OUT_ROOT` constants at the top of each file — set them for your machine.
+
+Not using conda? [`code/requirements.txt`](code/requirements.txt) is an unpinned pip alternative to the conda spec-file above, covering `code/scripts` and `code/thyroid` notebooks (the demo app has its own `app/requirements.txt`, no conda/TensorFlow needed).
 
 ### Running
 
@@ -304,7 +320,6 @@ These come from repeated experience on this project, not from style preference:
 
 ## Known gaps
 
-- `TCGA-FY-A4B0` relabel still unapplied to training tensors
 - Only 27 of 92 `PairedDemoSet` patients have a downloaded slide
 - 2D CNN confound-controlled CV trained (Stage 1 frozen, Stage 2 fine-tuned — 86.8% case-level accuracy), but the DJ-only split re-evaluation, the three negative controls, and Grad-CAM are all still pending before a result means anything (see [`docs/image_branch_preregistration.md`](docs/image_branch_preregistration.md))
 - Not attempted: deeper *methylation-branch* backbone fine-tuning — deprioritized given the last-block collapse (unrelated to the image branch's successful Stage 2 fine-tune)

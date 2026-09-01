@@ -2,6 +2,8 @@
 
 *Paste this at the start of every new Claude Code session on this project. It covers the science, the data, and the findings — not the download/infrastructure history (batching, network issues, folder cleanup). That operational history lives in `docs\HANDOVER_2026-07-28.md` and `docs\label_corrections_log.txt` if ever needed, but is not required to continue the actual work.*
 
+> **Editor's note (2026-09-01):** this document was written on an earlier Windows working machine and its repository layout (§ "Repository layout", the `archive\` folder) predates this repo's current structure. Several files it references — `docs\HANDOVER_2026-07-28.md`, `docs\label_corrections_log.txt`, `docs\follow_up_items.txt`, `docs\methylation_branch_shap_ig_explainability_check.md`, `docs\methylation_branch_ig_reduced_probeset_experiment.md` — are **not present in this repository**. They were either local-machine artifacts never committed, or their content was later folded into this file and the top-level `README.md`. Treat the claims in this document as the record of what was found and done; don't go looking for those filenames here.
+
 ---
 
 ## 1. Project Overview
